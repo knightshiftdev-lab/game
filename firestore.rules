@@ -1,0 +1,56 @@
+rules_version = '2';
+// Knight Shift: paste into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // a knight's save: read by every signed-in knight (houses, horses, the Undercroft ledger), written only by its owner
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && me() == uid;
+    }
+
+    // the name other knights see: the first name from Google, at most 20 characters
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20;
+    }
+
+    // building plots {owner, level, at}: claimed as yourself, and after that only the owner writes
+    match /plots/{id} {
+      function validPlot() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['owner', 'level', 'at']) && d.owner == me() && d.level is int && d.level >= 0 && d.level <= 5;
+      }
+      allow read: if signedIn();
+      allow create: if signedIn() && validPlot();
+      allow update: if signedIn() && resource.data.owner == me() && validPlot();
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // market listings {seller, item, qty, price, buyer, paid, at}
+    match /market/{id} {
+      allow read: if signedIn();
+      // post: as yourself, unsold and unpaid
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['seller', 'item', 'qty', 'price', 'buyer', 'paid', 'at'])
+        && request.resource.data.seller == me() && request.resource.data.buyer == null && request.resource.data.paid == false
+        && request.resource.data.item is string && request.resource.data.item.size() <= 20
+        && request.resource.data.qty is int && request.resource.data.qty > 0 && request.resource.data.qty < 1000
+        && request.resource.data.price is int && request.resource.data.price > 0 && request.resource.data.price < 10000;
+      allow update: if signedIn() && (
+        // buy: someone else marks an unsold listing as theirs, once; a second buyer is refused
+        (resource.data.buyer == null && resource.data.seller != me()
+          && request.resource.data.buyer == me() && changed().hasOnly(['buyer', 'soldAt']))
+        // settle: the seller marks a sold listing as paid, once; a second payout is refused
+        || (resource.data.seller == me() && resource.data.buyer != null && resource.data.paid == false
+          && request.resource.data.paid == true && changed().hasOnly(['paid'])));
+      // withdraw an unsold listing, or clear one that is paid
+      allow delete: if signedIn() && resource.data.seller == me() && (resource.data.buyer == null || resource.data.paid == true);
+    }
+  }
+}

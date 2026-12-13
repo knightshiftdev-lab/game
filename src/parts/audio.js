@@ -20,7 +20,7 @@ function ir(c){let b=IR.get(c);if(!b){const sr=c.sampleRate,n=sr*2.6|0,k=c.desti
 function O(c,out,t,f,d,o={}){const s=c.createOscillator(),g=c.createGain(),a=o.a||.005,v=o.v||.2;let n=s;
  s.type=o.type||'sine';s.frequency.setValueAtTime(f,t);if(o.f2)s.frequency.exponentialRampToValueAtTime(o.f2,t+a+d);
  if(o.vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=5.2;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*o.vib,t+Math.min(d,.6)+.01);l.connect(lg).connect(s.frequency);l.start(t);l.stop(t+a+d+(o.s||0)+.05)}
- if(o.lp){n=c.createBiquadFilter();n.frequency.setValueAtTime(o.lp,t);if(o.lp2)n.frequency.exponentialRampToValueAtTime(o.lp2,t+a+d);n.Q.value=o.q||.7;s.connect(n)}
+ if(o.lp){n=c.createBiquadFilter();n.frequency.setValueAtTime(o.lp,t);if(o.lp2)n.frequency.exponentialRampToValueAtTime(o.lp2,t+a+d);n.type=o.ft||'lowpass';n.Q.value=o.q||.7;s.connect(n)}
  g.gain.value=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);let e;
  if(o.s){const h=t+Math.max(a,d);g.gain.setValueAtTime(v,h);g.gain.setTargetAtTime(0,h,o.s/4);e=h+o.s}else{g.gain.exponentialRampToValueAtTime(1e-4,t+a+d);e=t+a+d}
  n.connect(g).connect(out);s.start(t);s.stop(e+.02)}
@@ -80,8 +80,26 @@ const SFX={
  travel:(c,o,t)=>{N(c,o,t,.6,{f:300,f2:3200,q:1.2,v:.12,a:.45});notes(c,o,t+.35,[76,79,83,86,91],.09,.06)},
  ui_click:(c,o,t)=>O(c,o,t,1250,.035,{type:'triangle',v:.07}),
  ui_open:(c,o,t)=>{N(c,o,t,.07,{f:1400,f2:3200,q:.8,v:.05,a:.02});O(c,o,t,660,.09,{v:.06});O(c,o,t+.06,880,.14,{v:.06})},
- ui_close:(c,o,t)=>{N(c,o,t,.06,{f:3200,f2:1400,q:.8,v:.05,a:.02});O(c,o,t,880,.08,{v:.05});O(c,o,t+.05,587,.14,{v:.06})}
+ ui_close:(c,o,t)=>{N(c,o,t,.06,{f:3200,f2:1400,q:.8,v:.05,a:.02});O(c,o,t,880,.08,{v:.05});O(c,o,t+.05,587,.14,{v:.06})},
+ // v0.14: horse, stable, upgrades, parchment map
+ discover:(c,o,t)=>{notes(c,o,t,[76,83,88],.1,.09);N(c,o,t+.2,.6,{f:6e3,q:3,v:.02,a:.2})},
+ beacon:(c,o,t)=>{N(c,o,t,.45,{ft:'lowpass',f:160,f2:2400,a:.08,v:.1});O(c,o,t,50,.4,{f2:100,a:.05,v:.1});[50,57,62].forEach(m=>O(c,o,t+.3,mh(m),.8,{type:'triangle',a:.5,s:.8,v:.03}));for(let k=0;k<6;k++)N(c,o,t+.3+r()*.9,.02,{ft:'highpass',f:3e3,v:.02})},
+ hoof_road:(c,o,t)=>{const f=j(420,.15);O(c,o,t,f,.06,{type:'triangle',f2:f*.6,v:.22});N(c,o,t,.03,{f:j(2200,.2),q:2,v:.14})}, // hollow clop, a new pitch every call
+ hoof_grass:(c,o,t)=>{O(c,o,t,j(130,.15),.08,{f2:70,v:.16});N(c,o,t,.06,{ft:'lowpass',f:j(800,.2),v:.08,a:.01})},
+ whinny:(c,o,t)=>{const g=am(c,o,t,.8,j(15,.1)),f=j(880,.06); // saw through two formant bandpasses, fluttered: a neigh, small and cute
+  for(const[b,q]of[[1200,3],[2600,4]])O(c,g,t,f,.55,{type:'sawtooth',f2:f*.5,a:.05,v:.5,vib:.03,lp:b,ft:'bandpass',q});N(c,o,t+.5,.2,{ft:'lowpass',f:900,v:.04,a:.04})},
+ mount:(c,o,t)=>{L2(c,o,t,110,160);O(c,o,t+.26,95,.14,{f2:55,v:.15});N(c,o,t+.26,.06,{ft:'lowpass',f:500,v:.08})},
+ dismount:(c,o,t)=>{L2(c,o,t,160,110);O(c,o,t+.24,140,.1,{f2:70,v:.17});N(c,o,t+.24,.05,{ft:'lowpass',f:900,v:.09})},
+ buy_horse:(c,o,t)=>{SFX.sell(c,o,t);SFX.whinny(c,o,t+.45)},
+ upgrade:(c,o,t)=>{N(c,o,t,.02,{ft:'highpass',f:4e3,v:.12});[1,2.76,5.4].forEach((k,i)=>O(c,o,t,1180*k,.8/(i+1),{v:.09/(i+1)}));notes(c,o,t+.2,[72,76,79,84],.08,.07)}, // anvil partials, then a rising chime
+ map_open:(c,o,t)=>RU(c,o,t,1500,3500),
+ map_close:(c,o,t)=>RU(c,o,t,3500,1500),
+ pin:(c,o,t)=>{O(c,o,t,j(1500,.05),.05,{type:'triangle',v:.21});O(c,o,t,620,.04,{v:.1})},
+ home_custom:(c,o,t)=>{N(c,o,t,.18,{f:1800,f2:3600,q:1.2,v:.3,a:.07});N(c,o,t+.2,.24,{f:3400,f2:1500,q:1.2,v:.27,a:.09})}
 };
+// leather creak (a stick-slip flutter) and parchment rustle (a swish plus random crinkles)
+function L2(c,o,t,f,f2){O(c,am(c,o,t,.3,38),t,f,.22,{type:'sawtooth',f2,a:.06,v:.06,lp:1200})}
+function RU(c,o,t,f,f2){N(c,o,t,.3,{f,f2,q:.6,v:.22,a:.08});for(let k=0;k<6;k++)N(c,o,t+r()*.3,.03,{f:j(3e3,.6),q:2,v:.16})}
 
 // ---- music ----
 // A/B: chord per bar as a scale degree (B is used in the third phrase of every 32 bars). lead/arp: instruments. rh: note lengths
@@ -93,7 +111,8 @@ const DOR=[0,2,3,5,7,9,10],MIX=[0,2,4,5,7,9,10],AEO=[0,2,3,5,7,8,10],PHR=[0,1,3,
  night_shift:{s:37,bpm:60,root:57,mode:DOR,A:[0,0,3,3,0,0,6,6],B:[2,2,6,6,3,3,4,4],lead:'rec',ld:.5,rh:[2,3,4,4,6],rr:.2,arp:'harp',ap:[0,2,1,3],ast:2,ad:.75,ao:0,bass:'drone',vl:0.07,va:0.088,vb:0.103,wet:.55,g:1},
  combat:{s:41,bpm:132,root:52,mode:DOR,A:[0,0,6,6,0,0,3,3],B:[2,2,6,6,3,3,4,4],lead:'shawm',ld:.9,rh:[1,1,1,2,2,3],rr:.1,arp:'lute',ap:[0,1,2,1,0,1,2,3],ast:1,ad:.7,ao:0,bass:'ost',dr:'x..x..x.x...o.o.',vl:0.063,va:0.062,vb:0.115,vd:.18,wet:.2,g:1},
  raid:{s:53,bpm:116,root:50,mode:PHR,A:[0,0,1,1,0,0,6,6],B:[5,5,6,6,1,1,0,0],lead:'shawm',ld:.85,rh:[1,1,2,2,3,4],rr:.12,arp:'harp',ap:[0,1,2,3,2,1],ast:1,ad:.6,ao:1,bass:'ost',drone:1,dr:'x.x...x.x.x.o.oo',vl:0.063,va:0.062,vb:0.115,vd:.2,wet:.3,g:1},
- undercroft:{s:67,bpm:52,root:54,mode:AEO,A:[0,0,5,5,3,3,4,4],B:[5,5,6,6,0,0,0,0],lead:'rec',ld:.35,rh:[3,4,4,6,8],rr:.25,arp:'harp',ap:[4,2,5,1],ast:2,ad:.6,ao:1,bass:'drone',vl:0.05,va:0.088,vb:0.115,wet:.65,g:1}
+ undercroft:{s:67,bpm:52,root:54,mode:AEO,A:[0,0,5,5,3,3,4,4],B:[5,5,6,6,0,0,0,0],lead:'rec',ld:.35,rh:[3,4,4,6,8],rr:.25,arp:'harp',ap:[4,2,5,1],ast:2,ad:.6,ao:1,bass:'drone',vl:0.05,va:0.088,vb:0.115,wet:.65,g:1},
+ stable:{s:79,bpm:64,root:53,mode:MIX,A:[0,0,3,3,5,5,0,0],B:[3,3,6,6,0,0,4,4],lead:'lute',ld:.6,rh:[2,2,3,4,4,6],rr:.15,arp:'harp',ap:[0,2,3,4,3,2,1,2],ast:1,ad:.85,ao:0,bass:'drone',vl:0.24,va:0.15,vb:0.07,wet:.5,g:1} // v0.14: plucked lute and harp over a soft drone
 };
 // a 2-bar motif: [{s start, l length (eighths), o degree above the bar's chord root}]; strong beats and long notes land on chord tones
 function motif(R,M){const n=[],snap=x=>x+[0,-1,0,-1,0,-1,1][(x%7+7)%7];let s=0,x=snap(R()*5|0);

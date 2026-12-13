@@ -142,13 +142,13 @@ function in_wall3(ox,oy,fw,t,night){
 function in_room(lv,ox,oy,rw,rh,t,night){
  ox=Math.round(ox);oy=Math.round(oy);
  const fw=rw*16,fh=rh*16,by=oy+fh,gx=ox+(fw>>1)-10;
- const c=lv>2?'#8e8b7e':lv>1?'#6b4420':'#8a5a2b',hi=lv>2?'#9c998b':lv>1?'#8a5a2b':'#b98548',sh=lv>2?'#6a675c':'#4a2f17',s=lv>2?12:0;
+ const st=lv===3||lv===5,c=st?'#8e8b7e':lv>1?'#6b4420':'#8a5a2b',hi=st?'#9c998b':lv>1?'#8a5a2b':'#b98548',sh=st?'#6a675c':'#4a2f17',s=st?12:0;
  R(ox-7,oy-29,fw+14,fh+36,in_O);
- if(lv>2)in_floor3(ox,oy,fw,fh);else if(lv>1)in_floor2(ox,oy,fw,fh);else in_floor1(ox,oy,fw,fh);
+ if(lv===4)in_floor4(ox,oy,fw,fh);else if(lv===5)in_floor5(ox,oy,fw,fh);else if(lv>2)in_floor3(ox,oy,fw,fh);else if(lv>1)in_floor2(ox,oy,fw,fh);else in_floor1(ox,oy,fw,fh);
  // the back and left walls shade the floor; a thin dark line seats the other two
  R(ox,oy,fw,2,'#00000050');R(ox,oy+2,fw,2,'#00000028');R(ox,oy+4,2,fh-4,'#00000028');
  R(ox+fw-1,oy+4,1,fh-4,'#0000001c');R(ox,by-1,fw,1,'#0000001c');
- if(lv>2)in_wall3(ox,oy,fw,t,night);else if(lv>1)in_wall2(ox,oy,fw,night);else in_wall1(ox,oy,fw,night);
+ if(lv===4)in_wall4(ox,oy,fw,t,night);else if(lv===5)in_wall5(ox,oy,fw,t,night);else if(lv>2)in_wall3(ox,oy,fw,t,night);else if(lv>1)in_wall2(ox,oy,fw,night);else in_wall1(ox,oy,fw,night);
  // side walls and the bottom wall with its door gap
  in_wtop(ox-6,oy,6,fh+6,c,hi,sh,s);in_wtop(ox+fw,oy,6,fh+6,c,hi,sh,s);
  in_wtop(ox,by,gx-ox,6,c,hi,sh,s);in_wtop(gx+20,by,ox+fw-gx-20,6,c,hi,sh,s);
@@ -399,3 +399,80 @@ function in_plant(x,y){
  R(x+7,y+5,2,2,'#2f6b2a');R(x+4,y+5,2,3,'#245a22');R(x+6,y+7,1,1,'#2f6b2a');
  R(x+6,y+2,1,1,'#ffd97a');R(x+2,y+6,1,1,'#d9533b');
 }
+
+// ---------- v0.14 levels 4 and 5 (agent B) ----------
+// Engine contract: ROOM[4]=[14,9], ROOM[5]=[15,10] (suggested); in_room(4|5,...) draws their floor and walls. in_extra(lv,ox,oy,rw,rh) gives the
+// extra furniture for levels 4-5 in the engine's f format {k,x,y,w,h,wall?} (push them after the usual ones); IN_FN maps the new kinds to
+// their draw functions (x,y): stairs (lv4, up to the loft), tower (lv5, a spiral stair turret), bookcase, desk, armor (lv5 armour stand).
+// Suggested THING lines: stairs 'The stairs creak up to the loft', tower 'The tower stair winds up into the dark', bookcase 'Old books and older maps',
+// desk 'Ink, a quill and unpaid letters', armor 'Your old plate, polished'.
+function in_extra(lv,ox,oy,rw,rh){
+ const fw=rw*16,fh=rh*16,f=[{k:'bookcase',x:ox+58,y:oy-20,w:30,h:26,wall:1}];
+ if(lv===4)f.push({k:'stairs',x:ox+fw-30,y:oy+24,w:28,h:62},{k:'desk',x:ox+5,y:oy+46,w:26,h:18});
+ else if(lv>4)f.push({k:'tower',x:ox+1,y:oy+42,w:36,h:40},{k:'armor',x:ox+fw-22,y:oy+28,w:16,h:26},{k:'desk',x:ox+fw-40,y:oy+fh-48,w:26,h:18});
+ return lv>3?f:[];
+}
+// lv4: parquet in a basket weave of 16 px squares inside a dark border
+function in_floor4(ox,oy,fw,fh){
+ R(ox,oy,fw,fh,'#5a3a1c');R(ox+3,oy+3,fw-6,fh-6,'#3a2412');
+ for(let y=oy+4,j=0;y<oy+fh-4;y+=16,j++)for(let x=ox+4,i=0;x<ox+fw-4;x+=16,i++){const w=Math.min(16,ox+fw-4-x),h=Math.min(16,oy+fh-4-y),v=(i+j)&1;
+  R(x,y,w,h,v?'#a8743c':'#9a6834');R(x,y,w,1,'#ffffff1e');for(let k=4;k<(v?w:h);k+=4)v?R(x+k,y,1,h,'#7a4e25'):R(x,y+k,w,1,'#7a4e25')}
+}
+// lv5: polished chequered stone with a dark border
+function in_floor5(ox,oy,fw,fh){
+ R(ox,oy,fw,fh,'#4a4046');R(ox+4,oy+4,fw-8,fh-8,'#2a2226');
+ for(let y=oy+5,j=0;y<oy+fh-5;y+=16,j++)for(let x=ox+5,i=0;x<ox+fw-5;x+=16,i++){const w=Math.min(15,ox+fw-5-x),h=Math.min(15,oy+fh-5-y),v=(i+j)&1;
+  R(x,y,w,h,v?'#bdb6a6':'#958e80');R(x,y,w,1,v?'#d2ccbe':'#a8a294');R(x,y+h-1,w,1,v?'#a39c8c':'#7c7568');if((thash(i,j)&3)===0)R(x+3,y+5,5,1,v?'#aaa392':'#878072')}
+}
+function in_wall4(ox,oy,fw,t,night){ // plaster over a panelled wainscot, a ceiling beam, one window left of the shelf, sconces either side of the fire
+ const x=ox-6,w=fw+12,y=oy-28,cx=ox+(fw>>1);
+ in_wtop(x,y,w,4,'#6b4420','#8a5a2b','#4a2f17',0);
+ R(x,y+4,w,12,'#e8dcc0');R(x,y+4,w,3,'#6b4420');R(x,y+4,w,1,'#8a5a2b');R(x,y+7,w,1,'#00000030');
+ R(x,y+16,w,12,'#8a5a2b');R(x,y+16,w,1,'#c9a066');R(x,y+17,w,1,'#6b4420');R(x,y+27,w,1,'#4a2f17');
+ for(let i=x+3;i<x+w-12;i+=14){R(i,y+19,11,6,'#6b4420');R(i+1,y+20,9,4,'#9a6834');R(i+1,y+20,9,1,'#b07c42')}
+ in_win2(ox+10,oy-22,night);in_torch(cx-26,oy-17,t);in_torch(Math.min(cx+23,ox+((fw*2/3)|0)-7),oy-17,t+.4);
+}
+function in_wall5(ox,oy,fw,t,night){ // coursed stone, a tall window left of the shelf, a red-and-gold hanging each side of the fire
+ const x=ox-6,w=fw+12,y=oy-28,cx=ox+(fw>>1),sd='#6a675c';
+ in_wtop(x,y,w,4,'#8e8b7e','#9c998b',sd,12);R(x,y+4,w,24,'#8e8b7e');
+ for(let j=0;j<4;j++){const cy=y+4+j*6;R(x,cy,w,1,'#9c998b');R(x,cy+5,w,1,sd);for(let i=x+6+(j&1)*8;i<x+w-1;i+=16)R(i,cy+1,1,4,sd)}
+ R(x,y+4,w,2,'#00000022');in_win3(ox+10,oy-25,night);
+ for(const X of [cx-30,cx+22]){R(X-1,oy-27,12,25,in_O);R(X,oy-26,10,22,'#8c2b3a');R(X,oy-26,10,2,'#f5b942');R(X,oy-26,1,22,'#b0444f');R(X+8,oy-24,2,20,'#5e1c27');
+  R(X+3,oy-19,4,5,'#f5b942');R(X+4,oy-18,2,3,'#8c2b3a');for(let i=0;i<5;i++)R(X+i*2,oy-4,1,2+(i&1),'#8c2b3a')}
+}
+function in_stairs(x,y){ // a straight flight up the right wall into the loft, a banister with a newel post on the open side
+ R(x+3,y+62,26,1,in_SH);R(x,y-1,28,63,in_O);
+ for(let i=0;i<10;i++){const ty=y+i*6,k=i<3?i:3;R(x+5,ty,22,6,['#2a1a10','#5a3a1c','#7a4e25','#a8743c'][k]);if(k>1){R(x+5,ty,22,1,'#c9a066');R(x+5,ty+4,22,2,'#6b4420')}}
+ R(x+26,y,2,62,'#4a2f17');R(x+1,y,4,62,'#6b4420');R(x+1,y,1,62,'#8a5a2b');for(let j=y+14;j<y+58;j+=4)R(x+2,j,1,3,'#4a2f17');R(x+1,y+10,4,1,'#c9a066');
+ R(x,y+54,6,8,in_O);R(x+1,y+55,4,6,'#8a5a2b');R(x+1,y+55,4,1,'#c9a066');R(x+2,y+52,2,3,in_O);R(x+2,y+53,2,1,'#f5b942');
+}
+function in_tower(x,y){ // the foot of the round stair tower: its wall top seen from above round the dark stairwell, an arched door with the first steps winding up, an arrow slit, a sconce
+ const S1='#8e8b7e',S2='#9c998b',S3='#6a675c';R(x+3,y+40,32,1,in_SH);R(x+34,y+10,2,30,in_SH);
+ R(x,y+3,36,37,in_O);R(x+3,y,30,4,in_O);R(x+1,y+4,34,35,S1);R(x+4,y+1,28,4,S2);R(x+1,y+4,34,6,S2);R(x+5,y+3,26,5,'#2a2226');R(x+8,y+3,20,1,'#1a1420');R(x+6,y+6,8,2,S3);R(x+22,y+5,7,2,'#4a4640');
+ R(x+1,y+10,34,1,S3);for(let j=0;j<5;j++){const yy=y+11+j*6;R(x+1,yy+5,34,1,S3);for(let i=x+4+(j&1)*5;i<x+34;i+=10)R(i,yy,1,5,S3)}
+ R(x+1,y+10,4,29,'#ffffff22');R(x+30,y+10,5,29,'#00000033');R(x+33,y+10,2,29,'#00000022');
+ R(x+11,y+22,14,18,in_O);R(x+12,y+24,12,16,'#1a1420');R(x+13,y+22,10,2,in_O);R(x+12,y+23,12,1,'#1a1420');R(x+14,y+22,8,1,'#1a1420');
+ R(x+13,y+36,10,3,'#8e8b7e');R(x+13,y+36,10,1,'#b5b2a3');R(x+13,y+32,7,3,'#6a675c');R(x+13,y+32,7,1,'#8e8b7e');R(x+13,y+28,4,3,'#4a4640');R(x+13,y+28,4,1,'#6a675c');
+ R(x+16,y+12,4,8,in_O);R(x+17,y+13,2,6,'#1c2a52');R(x+28,y+22,3,5,in_O);R(x+29,y+20,1,2,'#ffb347');R(x+29,y+23,1,3,'#5a4e54');R(x+26,y+18,7,7,'#ffb34722');lights.push([x+29,y+21]);
+}
+function in_bookcase(x,y){
+ R(x+2,y+26,28,1,in_SH);R(x,y,30,26,in_O);R(x+1,y+1,28,24,'#6b4420');R(x+1,y+1,28,1,'#a8743c');R(x+1,y+1,2,24,'#8a5a2b');R(x+27,y+1,2,24,'#4a2f17');
+ const C=['#9c3b2e','#2d5f9a','#2b7f5a','#c08a2e','#6b4a8a','#efe6cc','#7a2c22'];
+ for(let r=0;r<3;r++){const sy=y+2+r*8;R(x+3,sy,24,7,'#2a1a10');for(let i=0,bx=x+3;bx<x+26;i++){const h=thash(x+i,r)>>>3,w=1+(h&1),bh=4+(h>>1)%3;if(!(h%9))bx+=2;R(bx,sy+7-bh,w,bh,C[(h>>3)%7]);if(w>1)R(bx,sy+8-bh,1,1,'#f5b942');bx+=w}R(x+3,sy+7,24,1,'#a8743c')}
+ R(x+1,y+25,28,1,'#4a2f17');
+}
+function in_desk(x,y){ // writing desk: papers, an inkwell with a quill, a candle, a chair pulled up to it
+ R(x+2,y+17,24,1,in_SH);R(x,y+2,26,11,in_O);R(x+1,y+3,24,5,'#8a5a2b');R(x+1,y+3,24,1,'#a8743c');R(x+1,y+8,24,4,'#6b4420');R(x+2,y+9,6,2,'#4a2f17');R(x+18,y+9,6,2,'#4a2f17');R(x+4,y+9,2,1,'#f5b942');R(x+20,y+9,2,1,'#f5b942');
+ R(x+1,y+12,3,5,in_O);R(x+22,y+12,3,5,in_O);R(x+2,y+12,1,4,'#4a2f17');R(x+23,y+12,1,4,'#4a2f17');
+ R(x+4,y+3,7,4,'#efe6cc');R(x+5,y+4,5,1,'#8f744c');R(x+5,y+5,3,1,'#8f744c');R(x+9,y+2,6,4,'#fbf6e6');R(x+10,y+3,4,1,'#8f744c');
+ R(x+16,y+4,3,3,in_O);R(x+17,y+5,1,1,'#2d5f9a');R(x+18,y,1,5,'#f7efdc');R(x+19,y-1,1,2,'#efe6cc');
+ R(x+21,y+1,3,4,in_O);R(x+22,y+2,1,3,'#efe6cc');R(x+22,y-1,1,2,'#ffb347');R(x+21,y-2,3,3,'#ffd97a40');lights.push([x+22,y]);
+ in_stool(x+10,y+12);
+}
+function in_armor(x,y){ // armour stand: a steel cuirass and a plumed helm on a T of oak, a round shield leaning against it
+ R(x+2,y+25,14,1,in_SH);R(x+7,y+8,3,17,in_O);R(x+8,y+9,1,15,'#8a5a2b');R(x+3,y+23,11,3,in_O);R(x+4,y+24,9,1,'#6b4420');
+ R(x+2,y+8,13,11,in_O);R(x+3,y+9,11,9,'#aeb8d3');R(x+3,y+9,11,1,'#eef1f8');R(x+3,y+9,1,8,'#c9d1e6');R(x+11,y+10,3,8,'#7f8bad');R(x+8,y+10,1,7,'#eef1f8');R(x+3,y+16,11,1,'#7f8bad');
+ R(x+4,y,9,9,in_O);R(x+5,y+1,7,7,'#c9d1e6');R(x+5,y+1,7,1,'#eef1f8');R(x+5,y+4,7,1,'#1a1420');R(x+10,y+2,2,6,'#aeb8d3');R(x+7,y-3,3,4,in_O);R(x+8,y-2,1,3,'#d9533b');
+ R(x+10,y+14,8,10,in_O);R(x+11,y+15,6,8,'#8c2b3a');R(x+11,y+15,6,1,'#b0444f');R(x+13,y+17,2,4,'#f5b942');R(x+12,y+18,4,1,'#f5b942');
+}
+const IN_FN={stairs:in_stairs,tower:in_tower,bookcase:in_bookcase,desk:in_desk,armor:in_armor};

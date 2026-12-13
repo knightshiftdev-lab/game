@@ -356,6 +356,8 @@ const PLACED=[],OUT_AT=[],POI_AT=[],SIGNS=[],TRAV=[],placeMiss=[],SAFEM=new Uint
   for(const [bx,by] of lairs)if(bx>x-10&&bx<x+w+9&&by>y-10&&by<y+h+9)return false; // a lair and its decorations stay clear
   for(const p of pins)if(p.x>x-4&&p.x<x+w+3&&p.y>y-4&&p.y<y+h+3)return false; // waystones and lore scraps keep room round them
   return true};
+ // v0.14 (QA): every tile within k of a footprint that is not water lies in region rid, so a knight who walks up to it is in that region too
+ const inReg=(x,y,w,h,rid,k)=>{if(rid==null)return true;for(let j=-k;j<h+k;j++)for(let i=-k;i<w+k;i++)if(get(x+i,y+j)!==3&&regId(x+i,y+j)!==rid)return false;return true};
  const place=(v,x,y,kind,i,ghost)=>{const [w,h]=FOOT[v],walk=WALKOBJ.has(v);
   if(!ghost)for(let j=0;j<h;j++)for(let q=0;q<w;q++)map[y+j][x+q]=!q&&!j?v:walk||v===58&&(q===1||j===1)?0:40;
   for(let j=-1;j<=h;j++)for(let q=-1;q<=w;q++)RES[(y+j)*W+x+q]=1;
@@ -369,13 +371,13 @@ const PLACED=[],OUT_AT=[],POI_AT=[],SIGNS=[],TRAV=[],placeMiss=[],SAFEM=new Uint
   const nb=oth.reduce((b,q)=>Math.hypot(q[0]-st.x,q[1]-st.y)<Math.hypot(b[0]-st.x,b[1]-st.y)?q:b,[1e9,1e9]),ux=nb[0]-st.x,uy=nb[1]-st.y,ul=Math.hypot(ux,uy)||1;
   for(let y=st.y-24;y<=st.y+24;y++)for(let x=st.x-24;x<=st.x+24;x++){const d=Math.hypot(x+w/2-st.x-.5,y+h/2-st.y-.5);if(d<8||d>22||!fits(v,x,y,rid)||OUT_AT.some(q=>q&&Math.hypot(q.x+q.w/2-x-w/2,q.y+q.h/2-y-h/2)<30))continue;
    let rd=6;for(let j=-4;j<h+4;j++)for(let q=-4;q<w+4;q++)if(isRoad(x+q,y+j))rd=Math.min(rd,Math.max(q<0?-q:q>=w?q-w+1:0,j<0?-j:j>=h?j-h+1:0));
-   cand.push([rd*6+Math.abs(d-13)+((x+w/2-st.x)*ux+(y+h/2-st.y)*uy)/(d*ul)*12+whash(x,y,131)*3,x,y])}
+   cand.push([rd*6+(inReg(x,y,w,h,rid,3)?0:40)+Math.abs(d-13)+((x+w/2-st.x)*ux+(y+h/2-st.y)*uy)/(d*ul)*12+whash(x,y,131)*3,x,y])}
   cand.sort((a,b)=>a[0]-b[0]);
   for(const [,x,y] of cand){const bx=[x-2,x+w+1].find(bx=>fits(48,bx,y+h-2,null));if(bx==null)continue;
    place(v,x,y,'out',i);const dx=x+(w>>1),out=OPEN[map[y+h+1][dx]]&&!RES[(y+h+1)*W+dx];if(out)RES[(y+h+1)*W+dx]=1; // the keeper stands a step out from the door when there is room
    const nx=(dx+.5)*T,ny=(y+h+(out?1:0))*T+(out?8:9),a=OUT_AT[i]={i,x,y,w,h,nx,ny,bx,by:y+h-2,rx:-1,ry:-1};place(48,bx,y+h-2,'beacon',i);
    for(let k=Math.max(0,(o.npc?0:0));k<(o.extra||[]).length&&k<4;k++){const e=o.extra[k];if(!FOOT[e])continue; // extras round the main building, nearest first from a hashed side
-    const p=spiral(x+(whash(i,k,7)<.5?-3:w+2),y+h,6,(px,py)=>fits(e,px,py,null));if(p)place(e,p[0],p[1],'extra',i)}
+    const p=spiral(x+(whash(i,k,7)<.5?-3:w+2),y+h,6,(px,py)=>fits(e,px,py,null)&&!(py<y&&py+FOOT[e][1]>y-4&&px<x+w+1&&px+FOOT[e][0]>x-1));if(p)place(e,p[0],p[1],'extra',i)}
    const r=spiral(Math.floor(nx/T),Math.floor(ny/T),30,isRoad);if(r){a.rx=r[0];a.ry=r[1]}
    break}
   if(!OUT_AT[i])placeMiss.push(o.id)});
@@ -387,27 +389,64 @@ const PLACED=[],OUT_AT=[],POI_AT=[],SIGNS=[],TRAV=[],placeMiss=[],SAFEM=new Uint
  C.forEach(c=>c.sort((a,b)=>b[2]-a[2]));
  const taken=outs.map(cen),far=(x,y,w,h)=>taken.every(([a,b])=>Math.hypot(x+w/2-a,y+h/2-b)>=40);
  const wet=(x,y,w,h,k)=>{for(let j=-k;j<h+k;j++)for(let i=-k;i<w+k;i++)if(get(x+i,y+j)===3)return true;return false};
- const sea=(x,y,w,h)=>{for(let j=-2;j<h+2;j++)for(let i=-2;i<w+2;i++)if(get(x+i,y+j)===3&&regId(x+i,y+j)===13)return true;return false};
- const ok=(p,v,x,y,rid)=>fits(v,x,y,rid)&&far(x,y,...FOOT[v])&&(v!==59||wet(x,y,4,2,2))&&(v!==73||sea(x,y,3,4));
+ const sea=(x,y,w,h)=>{for(let j=-2;j<h+2;j++)for(let i=-2;i<w+2;i++)if(get(x+i,y+j)===3&&regId(x+i,y+j)>=12)return true;return false}; // v0.14: the sea or the lake
+ const ok=(p,v,x,y,rid)=>fits(v,x,y,rid)&&far(x,y,...FOOT[v])&&(v!==59||wet(x,y,4,2,2))&&(v!==73||sea(x,y,3,4))&&inReg(x,y,...FOOT[v],rid,3);
+ const WET=new Set(['sunk_shrine','stuck_wagon']); // v0.14 (QA): these stand by water when the region has a spot for them
  const order=(POIS||[]).map((p,i)=>i).sort((a,b)=>(POIS[b].v>=70)-(POIS[a].v>=70)); // landmarks first
  for(const i of order){const p=POIS[i],v=p&&p.v,rid=RK.indexOf(p&&p.reg);POI_AT[i]=null;if(!FOOT[v]||rid<1||rid>=12){placeMiss.push(p&&p.id);continue}
   const [w,h]=FOOT[v];let at=null;
-  if(v===73){const cs=[];for(let y=6;y<H-6;y+=3)for(let x=6;x<W-6;x+=3)if(map[y][x]===3&&regId(x,y)===13&&get(x-3,y)!==3|get(x+3,y)!==3|get(x,y-3)!==3|get(x,y+3)!==3)cs.push([Math.hypot(x-CX0-67,y-CY0-63),x,y]);
-   cs.sort((a,b)=>a[0]-b[0]);for(const [,x,y] of cs.slice(0,400))if(at=spiral(x,y,6,(qx,qy)=>ok(p,v,qx,qy,null)))break}
+  if(v===73){const cs=[];for(let y=6;y<H-6;y+=3)for(let x=6;x<W-6;x+=3)if(map[y][x]===3&&regId(x,y)>=12&&[[3,0],[-3,0],[0,3],[0,-3]].some(([a,b])=>get(x+a,y+b)!==3&&regId(x+a,y+b)===rid))cs.push([Math.hypot(x-CX0-67,y-CY0-63),x,y]);
+   cs.sort((a,b)=>a[0]-b[0]);for(const [,x,y] of cs.slice(0,400))if(at=spiral(x,y,6,(qx,qy)=>ok(p,v,qx,qy,rid)))break} // v0.14 (QA): the coast of its own region (meadow) nearest the village
   else if(v>=70){const c=C[rid];if(c.length){let sx=0,sy=0;for(const q of c){sx+=q[0];sy+=q[1]}at=spiral(Math.round(sx/c.length),Math.round(sy/c.length),160,(qx,qy)=>ok(p,v,qx,qy,rid))}}
-  else for(const [x,y] of C[rid])if(ok(p,v,x,y,rid)){at=[x,y];break}
+  else{if(WET.has(p.id))for(const [x,y] of C[rid])if(wet(x,y,w,h,2)&&ok(p,v,x,y,rid)){at=[x,y];break}
+   if(!at)for(const [x,y] of C[rid])if(ok(p,v,x,y,rid)){at=[x,y];break}}
   if(!at){placeMiss.push(p.id);continue}
   POI_AT[i]=place(v,at[0],at[1],'poi',i,!!p.night);taken.push([at[0]+w/2,at[1]+h/2])}
+ const sTxt=pl=>pl.map(([n,dx,dy])=>{const d=Math.round(Math.hypot(dx,dy));return Math.abs(dx)>=Math.abs(dy)?dx<0?`← ${n} ${d}`:`${n} ${d} →`:dy<0?`${n} ${d} ↑`:`${n} ${d} ↓`}).join(' / ');
  // signposts: by the road where each outpost turns off it (the only road crossings outside the village core are in the core itself)
  for(const o of outs){if(o.rx<0||SIGNS.length>=12)continue;const p=spiral(o.rx+Math.sign(o.x+1-o.rx),o.ry+Math.sign(o.y+1-o.ry),6,(x,y)=>fits(49,x,y,null)&&Math.hypot(x-o.bx,y-o.by-1)>=4&&Math.hypot(x+.5-o.nx/T,y+.5-o.ny/T)>=3);if(!p)continue; // clear of the beacon and the door
   const pl=[['Village',CX0+67,CY0+63]].concat(outs.map(q=>[OUTPOSTS[q.i].name,q.x+1,q.y+1])).map(([n,x,y])=>[n,x-p[0],y-p[1]]).sort((a,b)=>Math.hypot(a[1],a[2])-Math.hypot(b[1],b[2])).slice(0,2);
-  const t=pl.map(([n,dx,dy])=>{const d=Math.round(Math.hypot(dx,dy));return Math.abs(dx)>=Math.abs(dy)?dx<0?`← ${n} ${d}`:`${n} ${d} →`:dy<0?`${n} ${d} ↑`:`${n} ${d} ↓`}).join(' / ');
-  place(49,p[0],p[1],'sign',SIGNS.length);SIGNS.push({x:p[0],y:p[1],t})}
+  place(49,p[0],p[1],'sign',SIGNS.length);SIGNS.push({x:p[0],y:p[1],t:sTxt(pl)})}
+ // v0.14 (QA): a signpost where each king's road leaves the village, naming the two nearest outposts that way (inside the core, beside the road)
+ for(const [px,py,dx,dy] of [[CX0+49,CY0+60,-1,0],[CX0+84,CY0+60,1,0],[CX0+68,CY0+49,0,-1],[CX0+68,CY0+81,0,1]]){
+  const p=spiral(px,py,4,(x,y)=>{const t=map[y][x];if(t!==0&&t!==10||RES[y*W+x])return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const v=map[y+j][x+i];if(Math.abs(i)<2&&Math.abs(j)<2&&!OPEN[v]||v===1||v===2||v===11||v===12)return false}return true});if(!p)continue; // clear of trees and rocks, so E there still chops and mines
+  const os=outs.map(q=>[OUTPOSTS[q.i].name,q.x+1-p[0],q.y+1-p[1]]).sort((a,b)=>Math.hypot(a[1],a[2])-Math.hypot(b[1],b[2])),way=os.filter(([,x,y])=>(x*dx+y*dy)/Math.hypot(x,y)>.34);
+  const pl=way.length?way.slice(0,2):os.slice(0,1);if(!pl.length)continue;
+  place(49,p[0],p[1],'sign',SIGNS.length);SIGNS.push({x:p[0],y:p[1],t:sTxt(pl)})}
  // monsters inside a safe zone, or on a tile that is now solid, move to the nearest free spot outside every zone (same id, same kind)
  const homes=lairs,free=(x,y)=>x>2&&y>2&&x<W-3&&y<H-3&&OPEN[map[y][x]]&&map[y][x]!==4&&map[y][x]!==5&&!SAFEM[y*W+x]&&Math.hypot(Math.max(CX0+50-x,0,x-CX0-87),Math.max(CY0+50-y,0,y-CY0-80))>=16&&!homes.some(h=>Math.hypot(x-h[0],y-h[1])<7);
  for(const m of mons){if(m.boss)continue;const tx=(m.hx-8)/T,ty=(m.hy-8)/T;if(!SAFEM[ty*W+tx]&&OPEN[map[ty][tx]])continue;const p=spiral(tx,ty,40,free);if(p){m.x=m.hx=p[0]*T+8;m.y=m.hy=p[1]*T+8}}
- // travellers' roads: breadth first over road and bridge tiles, from the square or an outpost's turn-off to the other end
+ // travellers' roads, from the square or an outpost's turn-off to the other end. v0.14 (QA): they keep to the road but step round the outposts,
+ // their wagons and keepers, and the Wardens' camps: cheapest path (road 2, open ground 5, +80 next to a footprint or keeper or within 9 of a lair)
+ // through a corridor 5 tiles either side of the roads
  const end=id=>{if(id==='village')return(CY0+63)*W+CX0+67;const k=OUTPOSTS.findIndex(o=>o.id===id),o=OUT_AT[k];return o&&o.rx>=0?o.ry*W+o.rx:-1};
+ const COR=new Uint8Array(N),AV=new Uint8Array(N),box=(x0,y0,x1,y1,A)=>{for(let y=Math.max(0,y0);y<=Math.min(H-1,y1);y++)A.fill(1,y*W+Math.max(0,x0),y*W+Math.min(W-1,x1)+1)};
+ for(let y=5;y<H-5;y++){const r=map[y];for(let x=5;x<W-5;x++)if(r[x]===4||r[x]===5)box(x-5,y-5,x+5,y+5,COR)}
+ for(const e of PLACED)box(e.x-1,e.y-2,e.x+e.w,e.y+e.h,AV);for(const o of outs)box((o.nx/T|0)-2,(o.ny/T|0)-2,(o.nx/T|0)+2,(o.ny/T|0)+2,AV);
+ const FB=new Uint8Array(N);for(const e of PLACED){box(e.x-1,e.y-1,e.x+e.w,e.y+e.h,FB);if(e.kind==='out')box(e.x-12,e.y-12,e.x+e.w+12,e.y+e.h+12,COR)} // room to walk round an outpost // a tile round every footprint: travellers walk round, not along the wall
+ const LA=new Uint8Array(N); // v0.14 (QA): Wardens' camps are walled off for travellers, and a ring round each camp joins the corridor so they can walk round it
+ for(const [bx,by] of lairs)for(let y=by-15;y<=by+15;y++)for(let x=bx-15;x<=bx+15;x++){const d=Math.hypot(x-bx,y-by);if(d<=9)AV[y*W+x]=LA[y*W+x]=1;else if(d<=15)COR[y*W+x]=1}
+ const hp=(Q,e)=>{Q.push(e);for(let k=Q.length-1;k;){const p=(k-1)>>1;if(Q[p][0]<=e[0])break;Q[k]=Q[p];Q[p]=e;k=p}},
+  hq=Q=>{const top=Q[0],l=Q.pop();if(Q.length){Q[0]=l;for(let k=0;;){const a=2*k+1,b=a+1;let m=k;if(a<Q.length&&Q[a][0]<Q[m][0])m=a;if(b<Q.length&&Q[b][0]<Q[m][0])m=b;if(m===k)break;[Q[m],Q[k]]=[Q[k],Q[m]];k=m}}return top};
  (TRAVELLERS||[]).forEach((t,i)=>{const a=end(t&&t.from),b=end(t&&t.to);if(a<0||b<0||a===b){placeMiss.push(t&&t.id);return}
-  const P=new Map([[a,-1]]),q=[a];for(let k=0;k<q.length&&!P.has(b);k++){const c=q[k];for(const j of [c-W,c+W,c-1,c+1])if(!P.has(j)&&j>=0&&j<N){const v=map[(j/W)|0][j%W];if(v===4||v===5){P.set(j,c);q.push(j)}}}
+  const ax=a%W,ay=(a/W)|0,bx=b%W,by=(b/W)|0,near=j=>{const x=j%W,y=(j/W)|0;return Math.abs(x-ax)+Math.abs(y-ay)<=6||Math.abs(x-bx)+Math.abs(y-by)<=6};
+  const route=()=>{const D=new Map([[a,0]]),P=new Map([[a,-1]]),Q=[[0,a]];
+   while(Q.length){const [c,k]=hq(Q);if(k===b)break;if(c>D.get(k))continue;const x=k%W;
+    for(const j of [k-W,k+W,x?k-1:-1,x<W-1?k+1:-1]){if(j<0||j>=N||!COR[j])continue;const v=map[(j/W)|0][j%W];if(!OPEN[v])continue;
+     const nc=c+(v===4||v===5?2:5)+(AV[j]?80:0)+((LA[j]||FB[j]&&!near(j))?2000:0);if(!D.has(j)||nc<D.get(j)){D.set(j,nc);P.set(j,k);hp(Q,[nc,j])}}}return P};
+  const P=route(); // camps and the tile round a footprint cost 2000: walked through only where there is no way round
   if(!P.has(b)){placeMiss.push(t.id);return}const path=[];for(let c=b;c>=0;c=P.get(c))path.push(c);TRAV.push({i,path:path.reverse()})})}
+// ---------- v0.14 "Stables, homes, upgrades": the stable and its paddock, Rosk the stablehand, Lantern Row ----------
+// Hand-placed last, without rnd(), on village ground that held only grass and flowers: the stable (75, 4x3, art in places_art.js) just above
+// the king's road east of the square, a fenced paddock (54) behind it with a gate at the bottom, and eight more plots, p13-p20, in a row
+// south of the old ones with a road under their doors. NEWFP lists every tile rectangle this block changed (world_test masks them).
+FOOT[75]=[4,3];SOLID.add(75);
+const STABLE={x:CX0+79,y:CY0+58,w:4,h:3},NEWFP=[];
+{const put=(v,x,y,kind)=>{const [w,h]=FOOT[v];for(let j=0;j<h;j++)for(let i=0;i<w;i++)map[y+j][x+i]=!i&&!j?v:40;PLACED.push({v,x,y,w,h,kind,i:-1});NEWFP.push([x,y,w,h])};
+ put(75,STABLE.x,STABLE.y,'stable');
+ for(let x=CX0+79;x<=CX0+85;x++)for(const y of [CY0+51,CY0+56])if(y===CY0+51||x<CX0+81||x>CX0+82)put(54,x,y,'fence');
+ for(let y=CY0+52;y<=CY0+55;y++)for(const x of [CX0+79,CX0+85])put(54,x,y,'fence');
+ NPCS.push({id:'rosk',name:'Rosk the Stablehand',x:(CX0+78.5)*T,y:(CY0+60)*T+9});
+ [51,55,59,63,69,73,77,81].forEach((px,k)=>{const p={x:CX0+px,y:CY0+77,id:'p'+(13+k)};PLOTS.push(p);NEWFP.push([p.x,p.y,3,2]);
+  for(let y=0;y<2;y++)for(let x=0;x<3;x++){set(p.x+x,p.y+y,6);(pidAt[p.y+y]||(pidAt[p.y+y]={}))[p.x+x]=p.id}});
+ road(CX0+51,CY0+79,CX0+85,CY0+79);NEWFP.push([CX0+51,CY0+79,35,1])}

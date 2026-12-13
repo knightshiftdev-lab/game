@@ -8,7 +8,7 @@ Everything is drawn and played in code in a single HTML file: no images, no soun
 
 Open `index.html` in a browser. Arrow keys or WASD to walk, E to use, Q to roll, M for the map, K for your knight, U for full screen. On a phone it has a joystick and tabs.
 
-Multiplayer (chat, other knights, shared Raid Night) works when the game runs as a Claude artifact. Opened on its own, you play alone and your progress saves in the browser.
+Multiplayer (chat, other knights, shared Raid Night) works when the game runs as a Claude artifact, and on the website once Firebase is set up (see `SETUP-FIREBASE.md`): sign in with Google to save your knight in the cloud and see other knights. Played offline, you play alone and your progress saves in the browser.
 
 ## What is in it (v0.13)
 
@@ -19,6 +19,6 @@ Multiplayer (chat, other knights, shared Raid Night) works when the game runs as
 
 ## Source
 
-`src/src.html` is the game with slots like `/*WORLD*/`; `src/parts/*.js` hold the world, art, monsters, interiors, audio and the places data. `python3 build.py` puts them together into `index.html`.
+`src/src.html` is the game with slots like `/*WORLD*/`; `src/parts/*.js` hold the world, art, monsters, interiors, audio and the places data. `python3 build.py` puts them together into `index.html` for the website, with the Google sign-in from `web/net-firebase.js` and `firebase-config.js`; `python3 build.py --plain` builds the game alone.
 
 The game is built with Claude, and the comments on the YouTube channel Knight Shift (@knightshiftdev) help decide what comes next.
