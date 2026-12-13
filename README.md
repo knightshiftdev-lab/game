@@ -1,0 +1,24 @@
+# Knight Shift
+
+A medieval pixel-art browser game about the night shift of an old watch. Light the lamps, hold the night.
+
+Everything is drawn and played in code in a single HTML file: no images, no sound files, no libraries. The graphics are drawn with canvas rectangles and the music and sound effects are made by the browser while you play. The whole game is about 500 KB.
+
+## Play
+
+Open `index.html` in a browser. Arrow keys or WASD to walk, E to use, Q to roll, M for the map, K for your knight, U for full screen. On a phone it has a joystick and tabs.
+
+Multiplayer (chat, other knights, shared Raid Night) works when the game runs as a Claude artifact. Opened on its own, you play alone and your progress saves in the browser.
+
+## What is in it (v0.13)
+
+- A 1600×1200-tile world in 14 regions, with day and night, weather and the Shift Hour at dusk
+- Four chapters of story: the Night Shift, Raid Night with the Hush Wyrm, the Undercroft under the village well, and The Long Watch
+- 9 outposts with keepers, shops and side jobs, 54 places to discover, 5 landmarks and travellers on the roads
+- Bosses with their own lairs, a procedural dungeon, fishing, mining, woodcutting, houses to build and a market
+
+## Source
+
+`src/src.html` is the game with slots like `/*WORLD*/`; `src/parts/*.js` hold the world, art, monsters, interiors, audio and the places data. `python3 build.py` puts them together into `index.html`.
+
+The game is built with Claude, and the comments on the YouTube channel Knight Shift (@knightshiftdev) help decide what comes next.
