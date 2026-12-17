@@ -11,11 +11,11 @@ OUT = os.path.join(tempfile.mkdtemp(), 'index.html')
 subprocess.run([sys.executable, os.path.join(ROOT, 'build.py'), SRC, OUT], check=True)
 HTML = open(OUT, encoding='utf-8').read()
 FAKE = {n: open(os.path.join(HERE, 'fake', f'firebase-{n}.js'), encoding='utf-8').read() for n in ('app', 'auth', 'firestore', 'database')}
-CFG_OFF = open(os.path.join(ROOT, 'firebase-config.js'), encoding='utf-8').read()
+CFG_OFF = 'window.KS_FIREBASE = null;'  # v0.15: the shipped firebase-config.js went online on 13 Dec, so the offline case sets null itself
 CFG_ON = 'window.KS_FIREBASE={apiKey:"test",authDomain:"ks-test.firebaseapp.com",databaseURL:"https://ks-test.example",projectId:"ks-test",appId:"1:1:web:1"};'
 
 # ---------- the fake backend ----------
-FS, RT, DISC, PRES = {}, {}, {}, []  # DISC: page -> paths removed when it closes; PRES: (ms, path) of presence writes
+FS, RT, DISC, PRES, READS = {}, {}, {}, [], []  # DISC: page -> paths removed when it closes; PRES: (ms, path) of presence writes; READS: (uid, path, docs) of Firestore reads
 ms = lambda: int(time.time() * 1000)
 seq = [0]
 
@@ -103,11 +103,21 @@ def B(source, op, uid, *a):
     if op in ('fs_get', 'fs_list') and not uid:
         return {'error': 'permission-denied'}
     if op == 'fs_get':
+        READS.append((uid, a[0], 1))
         return {'data': FS.get(a[0])}
     if op == 'fs_list':
         pre = a[0] + '/'
         l = [[k[len(pre):], v] for k, v in sorted(FS.items()) if k.startswith(pre) and '/' not in k[len(pre):]]
-        return {'list': l[:a[1]] if a[1] else l}
+        q = a[2] if len(a) > 2 else {}
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        for f, o, v in q.get('wheres') or []:  # as Firestore: a range filter only matches values of the same type (numbers here)
+            l = [d for d in l if num(d[1].get(f)) and {'>': d[1][f] > v, '<': d[1][f] < v}[o]]
+        if q.get('orderBy'):  # as Firestore: docs without the field are left out
+            f, dr = q['orderBy']
+            l = sorted([d for d in l if num(d[1].get(f))], key=lambda d: d[1][f], reverse=dr == 'desc')
+        l = l[:a[1]] if a[1] else l
+        READS.append((uid, a[0], len(l)))
+        return {'list': l}
     if op in ('fs_set', 'fs_update', 'fs_delete'):
         old = FS.get(a[0])
         if op == 'fs_update' and old is None:
@@ -221,7 +231,7 @@ def until(pg, fn, ms_=15000):  # poll the Python side while the pages run
 with sync_playwright() as p:
     br = p.chromium.launch()
 
-    print('-- offline: firebase-config.js as shipped (null)')
+    print('-- offline: firebase-config.js with null')
     o = open_page(br, cfg=CFG_OFF)
     check(wait(o, 'window.KS&&KS.S'), 'the game starts without a config')
     check(o.evaluate('!document.getElementById("ks-auth")&&typeof window.claude==="undefined"&&KS.NET.db===null'), 'no sign-in screen, no window.claude, no db')
@@ -265,6 +275,48 @@ with sync_playwright() as p:
     a.wait_for_timeout(600)
     check(a.evaluate('document.querySelector("#log").innerText.split("Hail Magnus").length-1') == 1, 'A sees its own line once')
     check(until(a, lambda: rt_get('msgs/chat/00000000000000000001') is None), 'a message older than 90 s was pruned when A sent')
+
+    print('-- v0.15 fewer reads: a nearby knight\'s save is read once in 30 s, not every 4 s')
+    FS['players/uB'] = {**FS.get('players/uB', {'v': 4}), 'hz': 128 + 2}  # B rides a horse
+    a.evaluate('{const d=Date.now;window.__off=0;Date.now=()=>d()+window.__off}')
+    a.evaluate('window.__off+=31000')  # past anything kept so far
+    check(wait(a, 'KS.PDOC.uB&&KS.PDOC.uB.hz===130'), 'A learns that B rides')
+    READS.clear()
+    a.wait_for_timeout(13000)  # the game asks 3 times in 13 s
+    n = len([r for r in READS if r[0] == 'uA' and r[1] == 'players/uB'])
+    check(n == 0, f"13 s beside B: {n} reads of B's save (v0.14: 3)")
+    FS['players/uB']['hz'] = 2  # B gets down
+    a.evaluate('window.__off+=31000')
+    check(wait(a, 'KS.PDOC.uB.hz===2'), 'after 30 s the save is read again: A sees B on foot')
+    READS.clear()
+    a.evaluate('KS.S.gold=901')
+    a.evaluate(SAVE_NOW)
+    check(until(a, lambda: FS['players/uA'].get('gold') == 901) and a.evaluate('KS.NET.db.doc("players/uA").get().then(s=>s.data().gold)') == 901
+          and a.evaluate('KS.NET.db.doc("players/uA").get().then(s=>s.data().gold)') == 901 and len([r for r in READS if r[1] == 'players/uA']) == 2, 'your own save is never kept: every read is fresh')
+    FS['market/t1'] = {'seller': 'uB', 'item': 'wood', 'qty': 1, 'price': 3, 'buyer': None, 'paid': False, 'at': 1}
+    READS.clear()
+    a.evaluate('Promise.all([1,2].map(()=>KS.NET.db.doc("market/t1").get()))')
+    check(len([r for r in READS if r[1] == 'market/t1']) == 2, 'market docs are read fresh too (a sale must see the latest)')
+    del FS['market/t1']
+
+    print('-- v0.15 fewer reads: the Undercroft ledger asks for the top 25, not 500 saves')
+    for i in range(40):
+        FS[f'players/z{i:02d}'] = {'v': 4, 'deep': i + 1}
+    FS['players/zj1'] = {'v': 4, 'deep': 5000}; FS['players/zj2'] = {'v': 4, 'deep': '999'}; FS['players/zj3'] = {'v': 4, 'deep': -4}; FS['players/zj4'] = {'v': 4}; FS['players/zj5'] = {'v': 4, 'deep': 39.5}
+    READS.clear()
+    a.evaluate('KS.openKnight(2)')
+    check(wait(a, 'document.querySelectorAll(".lb li").length>=10'), 'the ledger lists ten knights')
+    floors = a.evaluate('[...document.querySelectorAll(".lb li b")].map(b=>b.textContent)')
+    check(floors == [f'Floor {n}' for n in range(40, 30, -1)], f'the ten deepest, in order, junk left out: {floors[:3]} …')
+    got = [r for r in READS if r[1] == 'players']
+    check(len(got) == 1 and got[0][2] <= 25, f'one list read of {got[0][2] if got else "?"} saves (v0.14: up to 500)')
+    a.evaluate('KS.openKnight(2)')
+    a.wait_for_timeout(500)
+    check(len([r for r in READS if r[1] == 'players']) == 1 and a.evaluate('document.querySelectorAll(".lb li").length') == 10, 'opened again within a minute: no new read, the same list')
+    a.keyboard.press('Escape')
+    for k in [k for k in FS if k.startswith('players/z')]:
+        del FS[k]
+    a.evaluate('window.__off=0')
 
     print('-- the same knight on a phone (popup, as on desktop) and the PC')
     c = open_page(br, 'uA', 'Lucas Hansen', phone=True)

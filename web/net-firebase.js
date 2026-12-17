@@ -81,12 +81,23 @@
       // ---- db: Firestore, in the shape the game uses ----
       const snap = s => ({ id: s.id, exists: s.exists(), data: () => s.data() });
       const many = q => ({ docs: q.docs.map(snap), size: q.size, empty: q.empty });
+      // v0.15, fewer reads (the free tier allows 50,000 a day). Another knight's save is kept for 30 s: the game asks for a nearby knight's
+      // every 4 s for the horse and house look, which was 900 reads an hour for each pair and is now 120. So a knight who mounts or changes
+      // the house shows up to 30 s later. Your own save, the market and the plots are always read fresh.
+      const kept = new Map(), keep = (key, ms, read) => {
+        const c = kept.get(key), now = Date.now();
+        if (c && now - c.at < ms) return c.p;
+        const p = read();
+        kept.set(key, { at: now, p });
+        p.catch(() => kept.delete(key)); // a failed read is not remembered
+        return p;
+      };
       const db = {
         doc(path) {
-          const r = F.doc(fs, path);
+          const r = F.doc(fs, path), other = path.startsWith('players/') && path !== 'players/' + me;
           return {
             id: r.id, path,
-            get: () => F.getDoc(r).then(snap),
+            get: () => other ? keep(path, 30000, () => F.getDoc(r).then(snap)) : F.getDoc(r).then(snap),
             set: d => F.setDoc(r, d),
             update: d => F.updateDoc(r, d),
             delete: () => F.deleteDoc(r),
@@ -97,10 +108,13 @@
         },
         collection: function col(name, n) {
           const c = F.collection(fs, name), q = n ? F.query(c, F.limit(n)) : c;
+          // shortcut: the only list of players the game reads is the Undercroft ledger (top 10 by deepest floor, 1 to 999), so the server
+          // sorts it and sends 25 saves instead of up to 500, kept for a minute. Upgrade if the game ever needs another list of players.
+          const top = () => F.getDocs(F.query(c, F.where('deep', '>', 0), F.where('deep', '<', 1000), F.orderBy('deep', 'desc'), F.limit(25))).then(many);
           return {
             limit: k => col(name, k),
             add: d => F.addDoc(c, d).then(r => db.doc(r.path)),
-            get: () => F.getDocs(q).then(many),
+            get: () => name === 'players' ? keep('players?top', 60000, top) : F.getDocs(q).then(many),
             onSnapshot: (next, error) => F.onSnapshot(q, s => next(many(s)), error),
           };
         },
