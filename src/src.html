@@ -176,7 +176,7 @@ body.fs{background:#0d0a07}body.ov{overflow:hidden}
 .ph [data-sheet].on{left:0;right:0;bottom:64px;max-height:calc(100% - 150px);border-radius:12px 12px 0 0}.ph #chat.on #log{height:38vh}
 .ph .vol input{height:44px}
 </style>
-<header><h1>KNIGHT <b>SHIFT</b></h1><p>Version 0.16 · Light the lamps. Hold the night.</p><span id="net" class="acct"><i></i><span id="nett">Connecting …</span></span><button id="fsb" class="ghost" aria-pressed="false">Full screen (U)</button></header>
+<header><h1>KNIGHT <b>SHIFT</b></h1><p>Version 0.17 · Light the lamps. Hold the night.</p><span id="net" class="acct"><i></i><span id="nett">Connecting …</span></span><button id="fsb" class="ghost" aria-pressed="false">Full screen (U)</button></header>
 <main>
 <div id="left">
 <div id="stage">
@@ -197,7 +197,7 @@ body.fs{background:#0d0a07}body.ov{overflow:hidden}
 </div>
 <aside id="side">
 <div class="box" id="qbox"><h2>Quest</h2><p id="qt"></p><p id="qn"></p></div>
-<div class="box" id="knbox" data-sheet="knight"><h2>Knight</h2><div class="hp"><i id="hpb"></i><span id="hpt"></span></div><p id="gear"></p><div id="badges" role="group" aria-label="Watch Badges"></div><div class="btns"><button id="eat" class="ghost">Eat fish (F)</button><button id="oilb" class="ghost" hidden>Burn lantern oil (L)</button><button id="rideb" class="ghost" hidden>Ride (H)</button><button id="kbtn" class="ghost">Knight panel (K)</button><button id="mute" class="ghost" hidden>Sound on</button><label id="mvl" class="vol" hidden>Music <input id="mvol" type="range" min="0" max="100" step="5"></label></div></div>
+<div class="box" id="knbox" data-sheet="knight"><h2>Knight</h2><div class="hp"><i id="hpb"></i><span id="hpt"></span></div><p id="gear"></p><div id="badges" role="group" aria-label="Watch Badges"></div><div class="btns"><button id="eat" class="ghost">Eat fish (F)</button><button id="oilb" class="ghost" hidden>Burn lantern oil (L)</button><button id="rideb" class="ghost" hidden>Ride (H)</button><button id="kbtn" class="ghost">Knight panel (K)</button><button id="mute" class="ghost" hidden>Sound on</button><button id="lowd" class="ghost" aria-pressed="false" title="Low detail turns the newest ground and water effects off">Detail: high</button><label id="mvl" class="vol" hidden>Music <input id="mvol" type="range" min="0" max="100" step="5"></label></div></div>
 <div class="box" id="bagbox" data-sheet="bag"><h2>Bag</h2><div class="inv" id="inv"></div><button id="sendh" class="ghost" hidden style="margin-top:8px">Send home (saddlebags)</button></div>
 <div class="box" id="skbox" data-sheet="skills"><h2>Skills</h2><div id="skills"></div></div>
 <div class="box" id="whobox" data-sheet="menu"><h2>Knights online</h2><ul id="who"></ul><p class="hint ovh acct" id="net2"><i></i><span>Connecting …</span></p><div class="btns" id="saveb"><button id="savenow" class="ghost">Save now</button><button id="saveexp" class="ghost">Export save</button><button id="saveimp" class="ghost">Import save</button></div><button id="fsx" class="ghost fsonly">Leave full screen (U)</button></div>
@@ -255,7 +255,7 @@ const HOME={x:(CX0+67.5)*T,y:(CY0+63)*T};
 const WELL={x:(CX0+70)*T+8,y:(CY0+64)*T+6}; // standing just south of the village well, facing it: the way down, and where the Undercroft lets you out
 let uc=null,actMons=mons;
 const ucAt=(x,y)=>uc&&x>=0&&y>=0&&x<uc.w&&y<uc.h?uc.g[y*uc.w+x]:1;
-const S={x:HOME.x,y:HOME.y,face:'down',inv:Object.fromEntries(Object.keys(ITEMS).map(k=>[k,0])),book:{},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',mount:null,v:4};
+const S={x:HOME.x,y:HOME.y,face:'down',inv:Object.fromEntries(Object.keys(ITEMS).map(k=>[k,0])),book:{},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',mount:null,v:5};
 // v0.14 fields: horse, ride, home, tools, oilT (seconds of lantern oil left), track (the job the quest arrow follows)
 // v0.13 fields: disc, met, side, sideK, beacons (see the v0.13 section below)
 // v0.12 field: ucOpen = the Undercroft chests opened, as 'floor:x,y' (the 200 latest)
@@ -278,10 +278,11 @@ const NET={db:null,room:null,user:null,dl:null,loaded:false,online:false};
 const LS=k=>'knightshift-v2-'+k;
 // v0.15: every save read (db, this device, an import) passes okSave and then applyState, which cleans each field. savedAt (ms) says which copy is
 // newer; a save from before v0.15 has none and counts as 0. ready: a save is loaded, so the local copy may be written (never the blank knight).
-const okSave=s=>isObj(s)&&[2,3,4].includes(s.v),savedAtOf=s=>Number.isFinite(s&&s.savedAt)?s.savedAt:0;
+const okSave=s=>isObj(s)&&[2,3,4,5].includes(s.v),savedAtOf=s=>Number.isFinite(s&&s.savedAt)?s.savedAt:0;
 // v0.15 Foundations: a save whose version this page does not know yet was written by a newer Knight Shift. It is never loaded and never written
 // over: once one is met (tooNew), nothing is saved from this page, on this device or in the db, and the knight is asked to reload.
-const newerSave=s=>isObj(s)&&Number.isFinite(s.v)&&s.v>4;
+// v0.17 release: saves are version 5 (same fields as 4), so the v0.15-v0.17 pages before it refuse them. A version 4 save loads as before and is written as 5.
+const newerSave=s=>isObj(s)&&Number.isFinite(s.v)&&s.v>5;
 let ready=false,hadSave=false,tooNew=false;
 function newerNote(){if(tooNew)return;tooNew=true;sys('This save was made by a newer Knight Shift. Reload the page to play it. Nothing was overwritten.');
  setTimeout(()=>openPanel('A newer save',body=>{if(panel.drawn)return;panel.drawn=1;body.innerHTML='<p>Your knight was saved by a newer version of Knight Shift than this page. Reload the page to get the new version.</p><p>Until then nothing you do here is saved, so your knight is safe.</p><div class="btns"><button id="nvr">Reload the page</button><button id="nvc" class="ghost">Look around without saving</button></div>';
@@ -292,7 +293,7 @@ function loadLocal(){const s=readLocal();if(s){applyState(s);hadSave=true}
  ready=true}
 function applyState(s){
  const n=(v,d=0)=>Number.isFinite(v)?v:d;
- const sx=s.v===4?0:s.v===3?CX0:CX0+46,sy=s.v===4?0:s.v===3?CY0:CY0+39;S.x=n(s.x,S.x)+sx*T;S.y=n(s.y,S.y)+sy*T;
+ const sx=s.v>=4?0:s.v===3?CX0:CX0+46,sy=s.v>=4?0:s.v===3?CY0:CY0+39;S.x=n(s.x,S.x)+sx*T;S.y=n(s.y,S.y)+sy*T;
  S.chest={gold:Math.max(0,Math.floor(n(s.chest&&s.chest.gold))),inv:{}};for(const k in ITEMS){const q=Math.max(0,Math.floor(n(s.chest&&s.chest.inv&&s.chest.inv[k])));if(q)S.chest.inv[k]=q}S.face=['up','down','left','right'].includes(s.face)?s.face:'down';
  for(const k in S.inv)S.inv[k]=Math.max(0,Math.floor(n(s.inv&&s.inv[k])));
  Object.assign(S.xp,skillsOf(s)); // v0.15: 16 skills; an older save converts by level
@@ -318,7 +319,7 @@ function applyState(s){
  S.mount=mountOf(s.mount); // v0.16 Make: the trophy fish over the hearth
  S.book=bookOf(s.book);if(!isObj(s.book)&&S.fished>=1)S.book.fish=[Math.min(1e6,Math.floor(S.fished)),0]; // v0.16: the Fish Book; an older save has none, so its catches so far go in as plain fish, unmeasured
 }
-const snapshot=()=>({mount:S.mount&&[...S.mount],x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,book:Object.fromEntries(Object.entries(S.book).map(([k,e])=>[k,[...e]])),hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
+const snapshot=()=>({mount:S.mount&&[...S.mount],x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,book:Object.fromEntries(Object.entries(S.book).map(([k,e])=>[k,[...e]])),hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:5,at:Date.now(),savedAt:Date.now()});
 const hzOf=()=>S.horse?(S.ride?128:0)+S.horse.coat+S.horse.mane*6+S.horse.barding*24:-1;
 let dirty=false,writing=false,saveTimer=0,walkSave=0,savedT=0,saveErr=0,retryAt=0;
 function saveSoon(){if(tooNew)return;dirty=true;if(!ready)return;try{localStorage.setItem(LS(me||'local'),JSON.stringify(snapshot()))}catch(e){}if(!NET.db)try{localStorage.setItem(LS('plots'),JSON.stringify(plots))}catch(e){}}
@@ -1315,6 +1316,7 @@ function raidBar(){if(!raid||showMap||uc)return;const ph=LAY==='ph',q=$('qcard')
 function dailyBoard(x,y){R(x+1,y+15,14,1,'#00000055');R(x+1,y+2,2,14,'#4a2f17');R(x+13,y+2,2,14,'#4a2f17');R(x,y,16,11,'#1a1420');R(x+1,y+1,14,9,'#8a5a2b');R(x+1,y+1,14,1,'#a8743c');
  R(x+2,y+3,3,5,'#efe6cc');R(x+6,y+2,4,6,'#efe6cc');R(x+11,y+3,3,5,'#d8c79a');R(x+3,y+3,1,1,'#c03a3a');R(x+7,y+2,1,1,'#c03a3a');R(x+12,y+3,1,1,'#c03a3a')}
 /*SPRITES*/
+/*DECOR*/
 /*PLACESART*/
 /*ACTORS*/
 /*MONSTERS*/
@@ -1371,7 +1373,7 @@ function titleFrame(ms,dt){
 }
 let last=0,walkT=0,walking=false,checkT=0,wasModal=false,wasMap=false,regTxt='';
 function frame(ms){
- const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
+ if(!title)ldTick(ms-last);const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
  if(title&&(window.KSNOHUD||window.KSNOMINI))endTitle();
  moodTick();if((chaseT-=dt)<0)chaseT=0;
  if(title){titleFrame(ms,dt);sendPresence(ms);requestAnimationFrame(frame);return}
@@ -1687,6 +1689,7 @@ function ambient(dt,night,camX,camY){
  if(night>.4&&GRASSY[curReg]&&fr()<.7)puff(rx(),ry(),1,'#e8ff8a',{sp:7,g:0,life:3.2,glow:9,bl:1});
  if(night<.6&&(curReg==='goblin'||curReg==='forest'||curReg==='dark')&&fr()<.35)puff(rx(),camY-4+fr()*VH*.6,1,['#58a14a','#c9a13a','#3a7d33'],{sp:4,vx:9,vy:14,g:0,life:4});
  if(curReg==='ash'||curReg==='dragon'){puff(rx(),ry(),1,['#ff7a2a','#ffb347','#c8421c'],{sp:5,vy:-22,g:-6,life:2,glow:6})}
+ if(curReg==='ash'&&!LOWD){puff(rx(),camY-6+fr()*VH,1,['#8a7f86','#6e6068','#b0a6ac'],{sp:3,vx:9+(window.KSWIND||0)*16,vy:7,g:0,life:4.5,sw:7});if(fr()<.06)puff(rx(),ry(),2,'#ffd97a',{sp:26,vy:-34,g:40,life:.5})} // v0.17: drifting ash, the odd spark
  if(curReg==='ruins'&&fr()<.3)puff(rx(),ry(),1,'#b9a8d6',{sp:3,vy:-7,g:0,life:3,bl:1});
  if(curReg==='swamp'&&fr()<.25)puff(rx(),ry(),1,'#a9c79a',{sp:2,vy:-4,g:0,life:2.5,bl:1});
 }
@@ -1698,7 +1701,7 @@ let fxSeed=20250,fxT=0,windK=.8,windAcc=0,fxAcc=0;
 const fr=()=>((fxSeed=Math.imul(fxSeed,1664525)+1013904223|0)>>>0)/4294967296;
 const fxm=(v,n)=>(v%n+n)%n,FXR=Float32Array.from({length:600},(_,i)=>whash(i,5,71)); // FXR: fixed random numbers for the screen-space weather
 const FX={rain:null}; // KS.fx.rain: null = the weather decides, 1 = force rain, 0 = keep it dry
-const FXW={snow:0,sand:0,fog:0,pollen:0,rain:0,haze:0},grade=[255,255,255];
+const FXW={snow:0,sand:0,fog:0,pollen:0,rain:0,haze:0,ray:0},grade=[255,255,255];
 const GRADE={village:[255,249,238],meadow:[255,251,236],goblin:[236,247,226],forest:[234,246,228],dark:[198,214,212],swamp:[214,228,198],ruins:[230,222,242],mount:[236,238,246],ash:[255,222,200],dragon:[255,210,188],snow:[228,238,255],desert:[255,236,206],lake:[234,242,255],sea:[230,240,255]};
 const RAINY={village:1,meadow:1,goblin:1,forest:1};
 // rain falls on one in-game day in five (day 4, 9, 14 ...) for 0.6 of a day (2.4 minutes), from a start time picked by the day
@@ -1708,7 +1711,7 @@ function setWind(t,dt){const tg=(isDark()?.45:.8)*(curReg==='dragon'||curReg==='
  const w=Math.max(-1,Math.min(1,windK*(.3+.5*Math.sin(t*.37)*Math.sin(t*.11+1)+.2*Math.sin(t*1.9+.5))));window.KSWIND=w;windAcc+=w*dt}
 function fxWeather(dt,night,snap){const r=curReg,k=snap?1:Math.min(1,dt*.8),day=1-Math.min(1,night*2.5);
  FXW.snow+=((r==='snow'?1:0)-FXW.snow)*k;FXW.sand+=((r==='desert'?1:0)-FXW.sand)*k;FXW.fog+=((r==='swamp'?.75:r==='dark'?1:0)*(1+night*.8)-FXW.fog)*k;
- FXW.pollen+=((r==='meadow'?1:r==='village'?.45:0)*day-FXW.pollen)*k;FXW.rain+=((RAINY[r]?rainAmt():0)-FXW.rain)*k;FXW.haze+=((r==='dragon'?1:r==='ash'?.75:0)-FXW.haze)*k;
+ FXW.pollen+=((r==='meadow'?1:r==='village'?.45:0)*day-FXW.pollen)*k;FXW.rain+=((RAINY[r]?rainAmt():0)-FXW.rain)*k;FXW.haze+=((r==='dragon'?1:r==='ash'?.75:0)-FXW.haze)*k;FXW.ray+=((r==='forest'||r==='goblin'||r==='meadow'||r==='swamp'||r==='ruins'?1:0)*day*(1-FXW.rain)-FXW.ray)*k;
  const g=GRADE[r]||GRADE.village,wet=[.24,.2,.1];for(let i=0;i<3;i++)grade[i]+=(g[i]*(1-FXW.rain*wet[i])-grade[i])*k}
 // ---- ambient life near the view: bird flocks, butterflies, the village hens, cat and villagers (never solid, never targets) ----
 const life=[],LIFE_MAX=14,rings=[],prints=[];let printI=0;
@@ -1763,6 +1766,19 @@ function fxGround(t,camX,camY){
   if(u<.45){ctx.globalAlpha=1-u/.45;ring(x0+2,y0,1+Math.floor(u*6),'#dfeeff')}if(u>.85){ctx.globalAlpha=Math.max(0,1-(u-.85)/.85);ring(x0+12,y0,1+Math.floor((u-.85)*5),'#dfeeff')}
   ctx.globalAlpha=1;if(u<1)dFish(Math.round(x0+u*10-2),Math.round(y0-8-Math.sin(u*Math.PI)*9),u)}
 }
+// v0.17: low mist in the Swamp: flat bands of three bars that drift with the wind just over the ground, under the sprites
+function fxMist(t,camX,camY){const a=Math.min(1,FXW.fog);if(a<.05||curReg!=='swamp')return;const wW=VW+160,wH=VH+30;
+ for(let i=0;i<10;i++){const s=FXR[i*3+300],x=Math.round(camX+fxm(FXR[i*3+301]*wW+t*(3+4*s)+windAcc*9-camX,wW)-80),y=Math.round(camY+fxm(FXR[i*3+302]*wH-camY,wH)-15),L=50+Math.floor(s*40);
+  ctx.globalAlpha=a*(.2+.06*Math.sin(t*.5+i));R(x+10,y,L-22,1,'#dfe9df');R(x+3,y+1,L-6,1,'#dfe9df');R(x,y+2,L,3,'#dfe9df');R(x+6,y+5,L-12,1,'#dfe9df');R(x+16,y+6,L-30,1,'#dfe9df');
+  ctx.globalAlpha=a*.14;R(x+L-8,y+3,18,2,'#dfe9df');R(x-10,y+3,12,1,'#dfe9df')}
+ ctx.globalAlpha=1}
+// v0.17 Low detail: a setting of this device (kept beside the full-screen one, not in the knight's save). It turns the v0.17 decoration off.
+// It switches itself on once if the frames average over 20 ms for 5 s; a choice made by hand is never overruled.
+let LOWD=false,dcL=null,ldAcc=0,ldN=0,ldAuto=true;try{LOWD=localStorage.getItem('ks-ld')==='1'}catch(e){}
+function setLow(v,auto){LOWD=!!v;if(!auto)ldAuto=false;try{localStorage.setItem('ks-ld',LOWD?'1':'0')}catch(e){}const b=$('lowd');if(b){b.textContent=LOWD?'Detail: low':'Detail: high';b.setAttribute('aria-pressed',LOWD?'true':'false')}}
+function ldTick(ms){if(LOWD||!ldAuto||!(ms>0)||ms>250||document.hidden){ldAcc=ldN=0;return}ldAcc+=ms;ldN++;if(ldAcc<5000)return;const avg=ldAcc/ldN;ldAcc=ldN=0;
+ if(avg>20){setLow(true,true);ldAuto=false;toast('Low detail turned on to keep the game smooth. You can change it in the Knight box.')}}
+$('lowd').onclick=()=>setLow(!LOWD);setLow(LOWD,true);
 // walkers and butterflies join the depth-sorted sprites
 function fxObjs(objs,t){for(const e of life){const x=Math.round(e.x),y=Math.round(e.y),st=e.moving?Math.floor(e.wt*8)%4:0;
  if(e.k==='fly')objs.push([y+2,()=>{ctx.globalAlpha=Math.min(1,e.age);dFly(x-2,y-8,t,e.hue);ctx.globalAlpha=1}]);
@@ -1787,6 +1803,12 @@ function fxSkyLayer(t,camX,camY,night){
  const a=.12*Math.max(0,1-night*2.2)*(1-FXW.rain);
  if(a>.004){CLOUDS=CLOUDS||[1,2,3].map(i=>blobC(640,340,'14,22,44',i,1.4));ctx.globalAlpha=a;
   for(let i=0;i<5;i++){const c=CLOUDS[i%3],X=fxm(i*1530+(t*8+windAcc*16-camX)*SC,3800)-c.width,Y=fxm(i*1110+(t*2-camY)*SC,2600)-c.height;if(X<cv.width&&Y<cv.height)ctx.drawImage(c,Math.round(X),Math.round(Y))}}
+ const ra=LOWD?0:FXW.ray*Math.max(0,1-night*3); // v0.17: soft diagonal sun rays by day in the woods: a few slanted bands, each a wide faint one round a narrow brighter core
+ if(ra>.02){const H=cv.height*.75,k=.55*H, // each shaft tapers and stops short of the bottom of the view (soft, and less to fill)
+ o=fxm(-camX*SC*.3+t*4,cv.width+k*2)-k;ctx.fillStyle='rgb(255,236,170)';
+  for(let i=0;i<3;i++){const x=fxm(o+i*cv.width/3*(1+.3*FXR[i+400]),cv.width+k*2)-k,w=24+50*FXR[i+410];
+   for(let j=0;j<3;j++){const a=x+[0,.3,.7][j]*w,b=w*(j===1?.4:.3);ctx.globalAlpha=ra*(j===1?.12:.06)*(.7+.3*Math.sin(t*.23+i*2));ctx.beginPath();ctx.moveTo(a,0);ctx.lineTo(a+b,0);ctx.lineTo(a+b*.65+k,H);ctx.lineTo(a+b*.35+k,H);ctx.fill()}}
+  ctx.globalAlpha=1}
  const f=Math.min(1,FXW.fog)*(.2+.16*night);
  if(f>.004){FOGS=FOGS||[4,5].map(i=>blobC(820,230,'214,226,214',i,2.4));ctx.globalAlpha=f;
   for(let i=0;i<6;i++){const c=FOGS[i&1],X=fxm(i*1370+(t*5+windAcc*14-camX)*SC,2900)-c.width,Y=fxm(i*697-camY*SC,1900)-c.height;if(X<cv.width&&Y<cv.height)ctx.drawImage(c,Math.round(X),Math.round(Y))}}
@@ -1824,9 +1846,9 @@ function draw(t,dt){
  const cyc=uc?1:-Math.cos(S.time*2*Math.PI),night=Math.max(0,cyc),dusk=Math.max(0,1-Math.abs(cyc)*2.5),sh=uc?0:shiftOf();lights.length=0; // underground it is always night
  fxWeather(dt,night,jump);lifeTick(dt,t,camX,camY,night);
  const x0=Math.max(0,Math.floor(camX/T)-1),y0=Math.max(0,Math.floor(camY/T)-1),x1=Math.min(uc?uc.w:W,x0+VW/T+3),y1=Math.min(uc?uc.h:H,y0+VH/T+4);
- if(uc)for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)ucTile(x,y,t);else for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)tile(map[y][x],x*T,y*T,x,y,t);
+ if(uc)for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)ucTile(x,y,t);else{dc_on=LOWD?0:1;dc_t=t;dc_night=night;dc_nl=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)tile(map[y][x],x*T,y*T,x,y,t);if(dc_on)dc_pass(x0,y0,x1,y1,t,night,dcL)} // v0.17: decoration over the tiles, under everything else
  const now=performance.now();if(!uc)for(const f of FISH)if(f.rest<now&&f.x*T>camX-16&&f.x*T<camX+VW&&f.y*T>camY-16&&f.y*T<camY+VH)drawRipple(f.x*T+2,f.y*T+5,t); // fishing spots; a resting one shows no ripples
- if(!uc)fxGround(t,camX,camY);
+ if(!uc){fxGround(t,camX,camY);if(!LOWD)fxMist(t,camX,camY)}
  if(rollCd>0&&!inside){ctx.beginPath();ctx.ellipse(S.x,S.y+6,9,3.5,0,0,6.283);ctx.lineWidth=1.5;ctx.strokeStyle='rgba(18,12,6,.45)';ctx.stroke();ctx.beginPath();ctx.ellipse(S.x,S.y+6,9,3.5,0,-1.571,-1.571+(1-rollCd/1.2)*6.283);ctx.lineWidth=1.25;ctx.strokeStyle='rgba(157,214,255,.95)';ctx.stroke()} // roll cooldown ring
  for(const m of uc?(uc.boss?[uc.boss]:[]):raid?BOSSES.concat(raid.m):BOSSES)if(m.slam>0&&!m.dead){const p=1-m.slam/.9,r=slamR(m); // slam wind-up: the ring fills from the middle
   ctx.beginPath();ctx.arc(m.x,m.y,r,0,6.283);ctx.fillStyle=`rgba(255,50,30,${(.14+.16*p).toFixed(2)})`;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=`rgba(255,${Math.round(90+120*p)},70,.95)`;ctx.stroke();
@@ -1870,6 +1892,7 @@ function draw(t,dt){
  if(bubbles.me&&bubbles.me.until>performance.now())labels.push([S.x,S.y-31,bubbles.me.t,'#ffe9a8',1]);
  else if(!title&&!window.KSNOHUD&&!dlg&&!panel&&!busy){const h=probe(nearMon&&!nearMon.dead?nearMon:null);if(h)labels.push([S.x,S.y-29,keyTxt(h.h),'#ffe9a8'])}
  if(bossSay&&bossSay.until>performance.now())labels.push([bossSay.x,bossSay.y,bossSay.t,'#ffe9a8',1]);
+ dcL=uc||LOWD||night<.15?null:title?lampL:lampL.concat([[S.x,S.y-8,(S.oilOn?156:78)*(1+.25*S.tools.lantern)]]); // v0.17: next frame's reflections on the water
  fxObjs(objs,t);objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());fxSky(t);
  if(!title&&!uc&&(S.stage===0||S.stage===25||questDone()&&!(S.stage>=26&&S.stage<=27)||S.stage===13&&S.captain)){const b=Math.round(Math.sin(t*5)*2),n=NPCS[0];R(n.x-2,n.y-44+b,4,8,'#1a1420');R(n.x-1,n.y-43+b,2,6,'#f5b942');R(n.x-2,n.y-35+b,4,4,'#1a1420');R(n.x-1,n.y-34+b,2,2,'#f5b942')}
  for(const o of bangs){const b=Math.round(Math.sin(t*5+o.i)*2);R(o.nx-2,o.ny-44+b,4,8,'#1a1420');R(o.nx-1,o.ny-43+b,2,6,'#f5b942');R(o.nx-2,o.ny-35+b,4,4,'#1a1420');R(o.nx-1,o.ny-34+b,2,2,'#f5b942')} // an outpost job not yet taken
@@ -1936,7 +1959,7 @@ matchMedia('(max-width:700px)').addEventListener('change',e=>{PHONE=e.matches;VW
 addEventListener('resize',layout);layout();
 paintWorld();loadLocal();unstuck();hud();requestAnimationFrame(frame);
 connect().catch(()=>offline());
-window.KS={openMake,make,makeWhy,FIRES,get mount(){return S.mount},startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl,FOODS,EATS,MAKES,burnP,bestFish,mountOf,isItem,fishOk,fishPick,fishCm,bookOf},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
+window.KS={setLow,get low(){return LOWD},ldTick,openMake,make,makeWhy,FIRES,get mount(){return S.mount},startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl,FOODS,EATS,MAKES,burnP,bestFish,mountOf,isItem,fishOk,fishPick,fishCm,bookOf},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
  OUTPOSTS_AT:OUT_AT,POIS_AT:POI_AT,PLACED,SIGNS,TRAV,FOOT,SAFEM,placeMiss,SOLID:[...SOLID],get disc(){return S.disc},get side(){return S.side},get beacons(){return S.beacons},get met(){return S.met},
  get travellers(){return travDay()?TRAV.map((r,k)=>({...travPos(k),id:TRAVELLERS[r.i].id})):[]},kill:m=>killMon(m,true),discover,talkOut,useBeacon,data:{OUTPOSTS,POIS,JOBS,TRAVELLERS,CH4},
  get uc(){return uc},STABLE,NEWFP,get horse(){return S.horse},ride:()=>{toggleRide();return S.ride},rideK,buyHorse,upHorse,openStable,talkRosk,get tools(){return S.tools},buyTool,oilDur,get home(){return S.home},setHome,get toasts(){return toasts},get critters(){return crit},PDOC,lkOk,lkLook,lkOf,hurt,get busy(){return busy},homeOf,hzOk,hzHorse,validHome,validHorse,jobTarget,get track(){return S.track},set track(v){S.track=v},toast,openChest,setLook,

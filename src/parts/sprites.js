@@ -66,6 +66,7 @@ function tl_ground(g,x,y,tx,ty,h,v){
  R(x,y,T,T,c[0]);
  if(k<5){const px=x+(h&15)%11,py=y+(h>>>4&15)%13;R(px,py,4,1,c[1]);R(px+1,py+1,4,1,c[1])}
  if(k>1){const px=x+(h>>>8&15)%12,py=y+(h>>>12&15)%13+1;R(px+1,py,3,1,c[2]);R(px,py+1,3,1,c[2])}
+ if(dc_on&&v!==1&&v!==11&&v!==10){const k=DC[ty*W+tx]||dc_k(tx,ty);if(k>1&&k<8)dc_under(k,x,y,tx,ty,h,g)} // v0.17: mud, paving, cracks
  const mt=(g===1||g===4)&&REGM[ty*W+tx]===7;
  if(v>=8&&v<=10){tl_lip(g,x,y,tx,ty,h);if(mt)tl_mtn(x,y,tx,ty,h,g);return}
  const px=x+1+(h>>>23&15)%12,py=y+2+(h>>>27)%11;
@@ -220,13 +221,13 @@ function tl_q(x,y,k,dx,dy,w,h,c){R(k&1?x+16-dx-w:x+dx,k&2?y+16-dy-h:y+dy,w,h,c)}
 function tl_corners(x,y,tx,ty,o,n){
  for(let k=0;k<4;k++){
   const a=n>>(k>>1)&1,b=n>>(2+(k&1))&1,ny=ty+(k&2?1:-1),nx=tx+(k&1?1:-1);
-  if(a&&b){const G=tl_lc(tx,ny),P=tl_LQ[o===22?2:tl_gi(tx,ny)===4?1:0];
+  if(a&&b){const G=tl_lc(tx,ny),P=tl_LQ[o===22?2:tl_gi(tx,ny)===4?1:0],F1=dc_on&&P===tl_LQ[0]?'#9cc4ee':P[1];
    tl_q(x,y,k,0,0,5,1,G);tl_q(x,y,k,0,1,3,1,G);tl_q(x,y,k,0,2,2,1,G);tl_q(x,y,k,0,3,1,2,G);
    tl_q(x,y,k,3,1,2,1,P[0]);tl_q(x,y,k,2,2,1,1,P[0]);tl_q(x,y,k,1,3,1,2,P[0]);
-   tl_q(x,y,k,3,2,2,1,P[1]);tl_q(x,y,k,2,3,1,2,P[1]);
-  }else if(!a&&!b&&!tl_same(o,get(nx,ny))){const P=tl_LQ[o===22?2:tl_gi(nx,ny)===4?1:0];
+   tl_q(x,y,k,3,2,2,1,F1);tl_q(x,y,k,2,3,1,2,F1);
+  }else if(!a&&!b&&!tl_same(o,get(nx,ny))){const P=tl_LQ[o===22?2:tl_gi(nx,ny)===4?1:0],F1=dc_on&&P===tl_LQ[0]?'#9cc4ee':P[1];
    tl_q(x,y,k,0,0,1,1,tl_lc(nx,ny));tl_q(x,y,k,1,0,1,1,P[0]);tl_q(x,y,k,0,1,1,1,P[0]);
-   tl_q(x,y,k,2,0,1,1,P[1]);tl_q(x,y,k,1,1,1,1,P[1]);tl_q(x,y,k,0,2,1,1,P[1]);
+   tl_q(x,y,k,2,0,1,1,F1);tl_q(x,y,k,1,1,1,1,F1);tl_q(x,y,k,0,2,1,1,F1);
   }
  }
 }
@@ -261,11 +262,11 @@ const tl_WS=['#2d5f9a','#3b74b4','#5b8fd0','#3b74b4'];
 const tl_DK={5:0,9:1,6:2,10:3},tl_BG=[0,1,2,2],tl_SN=new Float32Array(17).map((_,i)=>Math.sin(Math.PI*i/16)); // bulge size by hash, bulge profile (0 at both tile ends)
 function tl_wcut(x,y,tx,ty,t,k,a,b,G){
  const q=(t*2.2+(tx+ty)*.8|0)&3,d=q<3?3-q:1,fc=q===2?'#eef1f8':'#9cc4ee',A=b===1?tl_BG[tl_h(tx,ty)>>>20&3]:0; // 45° shores bulge a little
- R(x,y,T,T,'#2d5f9a');
+ R(x,y,T,T,dc_on?'#3b74b4':'#2d5f9a');
  for(let j=0;j<16;j++){const v=a-b*j+A*tl_SN[j];if(v<=0)break;const c=v>16?16:Math.round(v),nx=a-b*(j+1)+A*tl_SN[j+1],n=nx>16?16:nx<0?0:Math.round(nx),w=c-n>1?c-n:1;
   if(c)tl_q(x,y,k,0,j,c,1,G);if(c>=16)continue;
   tl_q(x,y,k,c,j,Math.min(w,16-c),1,'#1f4a7c');const e=c+w;
-  if(e<16)tl_q(x,y,k,e,j,1,1,'#5b8fd0');if(e<15)tl_q(x,y,k,e+1,j,Math.min(2,15-e),1,'#3b74b4');
+  if(e<16)tl_q(x,y,k,e,j,1,1,dc_on?'#9cc4ee':'#5b8fd0');if(e<15)tl_q(x,y,k,e+1,j,Math.min(2,15-e),1,'#3b74b4');
   if((j+q)&1&&e+d<16)tl_q(x,y,k,e+d,j,1,1,fc)}
  R(x+6,y+8,3,1,tl_WS[(t*1.7+tx*.5|0)&3]);
 }
@@ -285,7 +286,7 @@ function tl_water(x,y,tx,ty,h,t){
  if(n===1||n===2){for(let e=-1;e<=1;e+=2){const N=n|(e<0?4:8),c=tl_same(3,get(tx+e,ty))&&tl_nb(3,tx+e,ty)===N?tl_wk(tx+e,ty,N):-1;if(c>=0&&(c&3)===2)return tl_wcut(x,y,tx,ty,t,c>>2,16,2,tl_lc(tx,ty+(n===2?1:-1)))}} // second half of a shallow slant
  if(n===4||n===8){for(let e=-1;e<=1;e+=2){const N=n|(e<0?1:2),c=tl_same(3,get(tx,ty+e))&&tl_nb(3,tx,ty+e)===N?tl_wk(tx,ty+e,N):-1;if(c>=0&&(c&3)===3)return tl_wcut(x,y,tx,ty,t,c>>2,8,.5,tl_lc(tx+(n===8?1:-1),ty))}} // second half of a steep slant
  const F='#9cc4ee',Wf='#eef1f8';
- R(x,y,T,T,'#2d5f9a');
+ R(x,y,T,T,dc_on&&n?'#3b74b4':'#2d5f9a'); // v0.17: shore tiles are lighter shallows
  R(x+1+(h&7),y+2+(h>>>3&3),4,1,tl_WS[(t*1.7+(h>>>5&7)*.5|0)&3]);
  R(x+3+(h>>>8&7),y+9+(h>>>11&3),3,1,tl_WS[(t*1.4+(h>>>13&7)*.5+2|0)&3]);
  R(x+1+(h>>>16&7),y+6+(h>>>19&1),2,1,'#3b74b4');
@@ -294,10 +295,10 @@ function tl_water(x,y,tx,ty,h,t){
   const nx=tx+(s===3)-(s===2),ny=ty+(s===1)-(s===0),hs=h>>>(s*4+16)&15;
   if(tl_gi(nx,ny)===4){const P=tl_LQ[1];tl_s(x,y,s,0,3,0,16,P[2]);tl_s(x,y,s,0,1,0,16,P[0]);tl_s(x,y,s,1,1,0,16,P[1]);tl_s(x,y,s,2,1,1+(hs&3),5,P[1]);tl_s(x,y,s,2,1,9+(hs>>>2),3,P[3]);continue}
   const k=(t*2.2+(s<2?tx:ty)*.8+s|0)&3,d=k<3?3-k:1,c=k===2?Wf:F;
-  tl_s(x,y,s,0,3,0,16,'#3b74b4');tl_s(x,y,s,0,1,0,16,'#1f4a7c');tl_s(x,y,s,1,1,0,16,'#5b8fd0');tl_s(x,y,s,1,1,hs&7,5+(hs>>>2&3)*2,k===3?Wf:F);
+  tl_s(x,y,s,0,3,0,16,'#3b74b4');tl_s(x,y,s,0,1,0,16,'#1f4a7c');tl_s(x,y,s,1,1,0,16,dc_on?F:'#5b8fd0');tl_s(x,y,s,1,1,hs&7,5+(hs>>>2&3)*2,k===3?Wf:F);
   tl_s(x,y,s,1+d,1,1+(hs&3),5,c);tl_s(x,y,s,1+d+(k===0),1,9+(hs>>>2),k===3?2:4,c);
   const A=tl_BG[h>>>(s*2+1)&3];if(A){const G=tl_lc(nx,ny);for(let i=2;i<14;i+=2){const b=Math.round(A*tl_SN[i+1]);if(!b)continue; // v0.10: the bank bulges a little, so a long shore is not ruler-straight
-   tl_s(x,y,s,0,b,i,2,G);tl_s(x,y,s,b,1,i,2,'#1f4a7c');tl_s(x,y,s,b+1,1,i,2,'#5b8fd0');if(i&2)tl_s(x,y,s,b+1+d,1,i,1,c)}}
+   tl_s(x,y,s,0,b,i,2,G);tl_s(x,y,s,b,1,i,2,'#1f4a7c');tl_s(x,y,s,b+1,1,i,2,dc_on?F:'#5b8fd0');if(i&2)tl_s(x,y,s,b+1+d,1,i,1,c)}}
  }
  tl_corners(x,y,tx,ty,3,n);
  const k=(Math.floor(t*2)+(h>>>8))%29; // occasional two-frame sparkle

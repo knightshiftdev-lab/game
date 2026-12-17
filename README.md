@@ -2,7 +2,7 @@
 
 A medieval pixel-art browser game about the night shift of an old watch. Light the lamps, hold the night.
 
-Everything is drawn and played in code in a single HTML file: no images, no sound files, no libraries. The graphics are drawn with canvas rectangles and the music and sound effects are made by the browser while you play. The whole game is about 500 KB.
+Everything is drawn and played in code in a single HTML file: no images, no sound files, no libraries. The graphics are drawn with canvas rectangles and the music and sound effects are made by the browser while you play. The whole game is about 700 KB.
 
 ## Play
 
@@ -20,12 +20,16 @@ The website can be installed, so Knight Shift gets its own icon and opens full s
 
 The installed game always asks the server for the newest version first; when one arrives while you play, it says so and offers **Reload**. Without a connection it still opens, and **Play offline** plays the knight saved on that device, never the one in the cloud. The pieces: `manifest.webmanifest`, `sw.js`, `web/pwa.js`, `icons/` (drawn from the game's knight by `python3 tools/make_icons.py`) and the head tags `build.py` adds.
 
-## What is in it (v0.16)
+## What is in it (v0.17)
 
 - A 1600×1200-tile world in 14 regions, with day and night, weather and the Shift Hour at dusk
 - Four chapters of story: the Night Shift, Raid Night with the Hush Wyrm, the Undercroft under the village well, and The Long Watch
 - 9 outposts with keepers, shops and side jobs, 54 places to discover, 5 landmarks and travellers on the roads
 - Bosses with their own lairs, a procedural dungeon, fishing, mining, woodcutting, houses to build and a market
+- 16 skills; fish, ore and tree kinds with a Fish Book; Smithing and Cooking at the smith and the cooking fires
+- v0.17: living water with reflections, ground detail, ash, swamp mist and sun rays (Low detail in the Knight box for slow devices)
+
+Saves are version 5 since v0.17. Older saves load as before and are written as version 5; an older page does not load a version 5 save.
 
 ## Source
 
