@@ -57,7 +57,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #panel h2.pt{margin:0;font:700 20px Cinzel,serif;color:var(--gold);display:flex;justify-content:space-between;align-items:center;gap:8px}
 #pbody{overflow-y:auto;flex:1;font-size:15px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button[aria-pressed=true]{background:var(--gold);color:#1b1206}
-.row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #c9ad7c2e;flex-wrap:wrap}.row span{flex:1 1 180px}#kbox .row>span{flex-basis:100%}.row>b{color:var(--gold)}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #c9ad7c2e;flex-wrap:wrap}.row span{flex:1 1 180px}#kbox .row>span{flex-basis:100%}#kbox .fb>span{flex-basis:180px}.tic.fic{width:48px;height:30px;filter:none}.fb small{display:block;color:var(--dim);font-size:12.5px}.fb b{color:var(--gold)}.row>b{color:var(--gold)}
 .form{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.form label{display:flex;flex-direction:column;font-size:13px;color:var(--dim)}
 .form input,.form select{background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:3px;min-height:44px;padding:0 8px;font-size:16px;width:110px}
 /* touch controls sit on top of the canvas: pad bottom left, Roll and Use bottom right */
@@ -176,7 +176,7 @@ body.fs{background:#0d0a07}body.ov{overflow:hidden}
 .ph [data-sheet].on{left:0;right:0;bottom:64px;max-height:calc(100% - 150px);border-radius:12px 12px 0 0}.ph #chat.on #log{height:38vh}
 .ph .vol input{height:44px}
 </style>
-<header><h1>KNIGHT <b>SHIFT</b></h1><p>Version 0.15 · Light the lamps. Hold the night.</p><span id="net" class="acct"><i></i><span id="nett">Connecting …</span></span><button id="fsb" class="ghost" aria-pressed="false">Full screen (U)</button></header>
+<header><h1>KNIGHT <b>SHIFT</b></h1><p>Version 0.16 · Light the lamps. Hold the night.</p><span id="net" class="acct"><i></i><span id="nett">Connecting …</span></span><button id="fsb" class="ghost" aria-pressed="false">Full screen (U)</button></header>
 <main>
 <div id="left">
 <div id="stage">
@@ -255,14 +255,14 @@ const HOME={x:(CX0+67.5)*T,y:(CY0+63)*T};
 const WELL={x:(CX0+70)*T+8,y:(CY0+64)*T+6}; // standing just south of the village well, facing it: the way down, and where the Undercroft lets you out
 let uc=null,actMons=mons;
 const ucAt=(x,y)=>uc&&x>=0&&y>=0&&x<uc.w&&y<uc.h?uc.g[y*uc.w+x]:1;
-const S={x:HOME.x,y:HOME.y,face:'down',inv:{wood:0,oak:0,stone:0,iron:0,fish:0,pelt:0,bone:0,gem:0},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',v:4};
+const S={x:HOME.x,y:HOME.y,face:'down',inv:Object.fromEntries(Object.keys(ITEMS).map(k=>[k,0])),book:{},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',v:4};
 // v0.14 fields: horse, ride, home, tools, oilT (seconds of lantern oil left), track (the job the quest arrow follows)
 // v0.13 fields: disc, met, side, sideK, beacons (see the v0.13 section below)
 // v0.12 field: ucOpen = the Undercroft chests opened, as 'floor:x,y' (the 200 latest)
 // v0.10 fields: deep = deepest Undercroft floor reached, ucq = chapter 3 bits (1 Lantern 15 found, 2 Ledger Keeper relieved, 4 last page), trinkets, trinket, look
 // v0.7 fields: stones = bitmask of woken waystones (the village one always), raids = Raid Trophies, day = in-game days passed (Raid Night is every third night), qn = progress in the current chapter 2 quest
 // v0.6 fields: lamps = bitmask of the 5 village lamps lit tonight, scraps = bitmask of the 10 lore scraps read
-const RAW=['wood','oak','stone','iron','pelt','bone'],BADGES=[['grukk','Gate'],['morg','Stone'],['fallen','Oath'],['dragon','Flame']];
+const RAW=Object.keys(ITEMS).filter(k=>ITEMS[k].kind==='raw'),shownItems=()=>Object.keys(ITEMS).filter((k,i)=>i<BASE_ITEMS||S.inv[k]),BADGES=[['grukk','Gate'],['morg','Stone'],['fallen','Oath'],['dragon','Flame']];
 const popc=v=>{let c=0;for(;v;v&=v-1)c++;return c};
 // time: 0 noon, .25 dusk, .5 midnight, .75 dawn; a full day is 240 s. The Shift Hour is the 20 s around dusk and around dawn.
 const SHW=10/240,shiftOf=()=>{const t=S.time||.15;return Math.max(0,1-Math.min(Math.abs(t-.25),Math.abs(t-.75))/SHW)}; // 0 outside the Shift Hour, 1 at its middle
@@ -315,8 +315,9 @@ function applyState(s){
  S.gk=n(s.gk);S.gkBase=n(s.gkBase);S.boss={};for(const k in BOSS)if(s.boss&&s.boss[k])S.boss[k]=1;
  S.hp=Math.min(maxHp(),Math.max(1,Math.floor(n(s.hp,maxHp()))));
  S.earned=n(s.earned);S.fished=n(s.fished);S.fishBase=n(s.fishBase);
+ S.book=bookOf(s.book);if(!isObj(s.book)&&S.fished>=1)S.book.fish=[Math.min(1e6,Math.floor(S.fished)),0]; // v0.16: the Fish Book; an older save has none, so its catches so far go in as plain fish, unmeasured
 }
-const snapshot=()=>({x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
+const snapshot=()=>({x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,book:Object.fromEntries(Object.entries(S.book).map(([k,e])=>[k,[...e]])),hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
 const hzOf=()=>S.horse?(S.ride?128:0)+S.horse.coat+S.horse.mane*6+S.horse.barding*24:-1;
 let dirty=false,writing=false,saveTimer=0,walkSave=0,savedT=0,saveErr=0,retryAt=0;
 function saveSoon(){if(tooNew)return;dirty=true;if(!ready)return;try{localStorage.setItem(LS(me||'local'),JSON.stringify(snapshot()))}catch(e){}if(!NET.db)try{localStorage.setItem(LS('plots'),JSON.stringify(plots))}catch(e){}}
@@ -383,7 +384,7 @@ function levelUp(ks,a){const nm=ks.map(k=>SKILL[k].n).join(', ').replace(/, ([^,
 function gainCombat(n){const up={};for(const k of ['att','str','def']){const a=gain(k,n,1);if(a)(up[a]=up[a]||[]).push(k)}for(const a in up)levelUp(up[a],+a)}
 // stages 0-10 keep their v0.5 tasks; 11-13 are the Night Shift epilogue (13 with S.captain set ends chapter 1); 14-18 are chapter 2, 19 is its end
 // skill perks: Woodcutting and Mining 10/20 -> 25 %/50 % double drop; a fish heals 8 + half the Fishing level
-const perk=k=>{const L=skLvl(k);let p=0;for(const [l,c] of SKILL[k].dbl||[])if(L>=l)p=c;return p},fishHeal=()=>8+Math.floor(skLvl('fish')/2);
+const perk=k=>{const L=skLvl(k);let p=0;for(const [l,c] of SKILL[k].dbl||[])if(L>=l)p=c;return p},fishHeal=()=>8+Math.floor(skLvl('fish')/2),fishN=()=>FOODS.reduce((n,k)=>n+S.inv[k],0); // fishN: every fish in the bag, whatever its kind
 // what a skill gives right now, for the Skills panel
 const skNow=k=>k==='att'||k==='str'?`Sword damage +${Math.floor((skLvl('att')+skLvl('str'))/4)} (Attack and Strength together)`:k==='def'?`+${(skLvl('def')-1)*2} health`:k==='fish'?`A fish heals ${fishHeal()} health`:perk(k)?`${perk(k)*100}% chance of a double drop`:'';
 // v0.15: the Skills panel, drawn from the skill table: only skills that do something, grouped, each with level, XP, what is left and what comes next
@@ -409,7 +410,8 @@ function questText(){if(S.stage===13&&S.captain)return 'You are the Watch Captai
  if(S.stage===20||S.stage===22)t+=` (deepest floor so far: ${S.deep})`;
  if(S.stage&&S.stage!==19&&questDone())t+=' Return to Aldric.';return t}
 // nearest tile of the given kinds within 24 tiles of the knight -> [tx,ty] or null
-function nearTile(vals){const cx=Math.floor(S.x/T),cy=Math.floor(S.y/T);let b=null,bd=1e9;for(let y=cy-24;y<=cy+24;y++){const r=map[y];if(!r)continue;for(let x=cx-24;x<=cx+24;x++)if(vals.includes(r[x])){const d=(x-cx)**2+(y-cy)**2;if(d<bd){bd=d;b=[x,y]}}}return b}
+function nearTile(vals,ok){ // ok(x,y): an extra test, e.g. a tree that gives this knight plain wood
+ const cx=Math.floor(S.x/T),cy=Math.floor(S.y/T);let b=null,bd=1e9;for(let y=cy-24;y<=cy+24;y++){const r=map[y];if(!r)continue;for(let x=cx-24;x<=cx+24;x++)if(vals.includes(r[x])){const d=(x-cx)**2+(y-cy)**2;if(d<bd&&(!ok||ok(x,y))){bd=d;b=[x,y]}}}return b}
 const nearest=(list,ok,pos)=>{let b=null,bd=1e9;list.forEach((p,i)=>{if(!ok(p,i))return;const [x,y]=pos(p),d=Math.hypot(x*T-S.x,y*T-S.y);if(d<bd){bd=d;b=[x,y]}});return b};
 // where the quest arrow points (world px) and the one-line next step; null when there is nothing left to do.
 // v0.14 (QA): a tracked job (S.track, set in the Jobs tab) leads; when the main quest has no target, the first job on the go does
@@ -445,8 +447,8 @@ function mainTarget(){
  const mp=PLOTS.find(p=>p.id===myPlot());
  if(st===1){
   if(!mp){const f=nearest(PLOTS,p=>!(plots[p.id]&&plots[p.id].owner),p=>[p.x+1,p.y+1]);return f?P(f[0],f[1],'Walk to a plot with a "For claim" sign, face it and press E.'):toA('Every plot is taken. Ask Aldric.')}
-  if(S.inv.wood<5){const t=nearTile([1])||[CX0+57,CY0+58];return P(t[0],t[1],`Chop trees with E: ${S.inv.wood}/5 wood.`)}
-  if(S.inv.stone<3){const t=nearTile([2])||[CX0+59,CY0+56];return P(t[0],t[1],`Mine rocks with E: ${S.inv.stone}/3 stone.`)}
+  if(S.inv.wood<5){const t=nearTile([1],(x,y)=>gives(treeKind(x,y,1),'wood'))||[CX0+57,CY0+58];return P(t[0],t[1],`Chop trees with E: ${S.inv.wood}/5 wood.`)}
+  if(S.inv.stone<3){const t=nearTile([2],(x,y)=>gives(rockKind(x,y,2),'stone'))||[CX0+59,CY0+56];return P(t[0],t[1],`Mine rocks with E: ${S.inv.stone}/3 stone.`)}
   return P(mp.x+1,mp.y+1,'Face your plot and press E to build the hut.')}
  if(st===2)return{x:NPCS[1].x,y:NPCS[1].y,step:'Sell wood, stone or fish to Brenna with E, or post it on the market board.'};
  if(st===3){const f=nearest(FISH,f=>f.rest<performance.now(),f=>[f.x,f.y])||[CX0+88,CY0+63];return P(f[0],f[1],'Find ripples on the water, face them and press E.')}
@@ -473,7 +475,7 @@ function hud(){
  if(S.stage===24)S.stage=25; // v0.13: chapter 3 done opens chapter 4 at once (an old save at 24 too)
  ch4Advance();
  $('qt').textContent=questText();qTarget=questTarget();qtT=.4;$('qn').textContent=qTarget?'Next: '+keyTxt(qTarget.step):'';
- $('inv').innerHTML=`<span>Gold<b>${S.gold}</b></span>`+Object.keys(ITEMS).filter(k=>S.inv[k]).map(k=>`<span>${ITEMS[k].n}<b>${S.inv[k]}</b></span>`).join('')+(S.oil?`<span>Lantern Oil<b>${S.oil}</b></span>`:'');
+ $('inv').innerHTML=`<span>Gold<b>${S.gold}</b></span>`+Object.keys(ITEMS).filter(k=>S.inv[k]&&(k==='fish'||ITEMS[k].kind!=='food')).map(k=>`<span>${ITEMS[k].n}<b>${k==='fish'?fishN():S.inv[k]}</b></span>`).join('')+(S.inv.fish||!fishN()?'':`<span>Fish<b>${fishN()}</b></span>`)+(S.oil?`<span>Lantern Oil<b>${S.oil}</b></span>`:'');
  badgeHud();$('oilb').hidden=!S.oil;$('ride').hidden=$('rideb').hidden=!S.horse;$('rideb').textContent=keyTxt(S.ride?'Get down (H)':'Ride (H)');$('ride').lastChild.textContent=S.ride?'Down':'Ride';$('sendh').hidden=!(S.horse&&S.horse.bags);
  $('skills').innerHTML=skillsHtml()+
   `<div class="sk"><span>Tools</span><span></span><small>${Object.entries(TOOLS).map(([k,o])=>`<canvas class="tool" width="16" height="16" data-tool="${k}" aria-hidden="true"></canvas>${o.n} ${S.tools[k]}`).join(' · ')}. Brenna and the Cinder Forge sell better ones.</small></div>`;
@@ -489,7 +491,7 @@ function hud(){
 }
 
 function hpHud(){const m=maxHp(),h=Math.max(0,Math.ceil(S.hp));$('hpb').style.width=$('phb').style.width=Math.max(0,S.hp/m*100)+'%';$('hpt').textContent=`Health ${h} / ${m}`;$('pht').textContent=`HP ${h}/${m}`;
- $('eatq').hidden=!(S.inv.fish>0&&S.hp<m);$('eatn').textContent=S.inv.fish} // v0.12: the phone's one-tap Eat shows only when a fish would help
+ $('eatq').hidden=!(fishN()>0&&S.hp<m);$('eatn').textContent=fishN()} // v0.12: the phone's one-tap Eat shows only when a fish would help
 
 // ---------- audio ----------
 let ac;function beep(f,d,type='square'){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
@@ -606,7 +608,7 @@ function travel(i){
 // S.side {jobId: step, = step count when done}, S.sideK {jobId: kills on its current kill step}, S.beacons (bit i = OUTPOSTS[i]'s beacon lit).
 // The world places (PLACED, OUT_AT, POI_AT, SIGNS, TRAV, SAFEM) come from the end of world.js; the words from parts/places.js.
 // jobs from places.js are checked once: a step must be kill (monster key, n), bring (item, n), visit (a place) or talk (someone); a job left without steps is dropped
-for(const id of Object.keys(JOBS)){const j=JOBS[id],ok=st=>st&&(st.do==='kill'&&typeof st.what==='string'&&st.n>0||st.do==='bring'&&ITEMS[st.what]&&st.n>0||st.do==='visit'&&POIS.some(p=>p.id===st.poi)||st.do==='talk'&&typeof st.npc==='string');
+for(const id of Object.keys(JOBS)){const j=JOBS[id],ok=st=>st&&(st.do==='kill'&&typeof st.what==='string'&&st.n>0||st.do==='bring'&&isItem(st.what)&&st.n>0||st.do==='visit'&&POIS.some(p=>p.id===st.poi)||st.do==='talk'&&typeof st.npc==='string');
  if(j&&Array.isArray(j.steps))j.steps=j.steps.filter(ok);if(!j||!Array.isArray(j.steps)||!j.steps.length)delete JOBS[id];else if(!j.title)j.title='A job'}
 const OSEEN=100,hexGet=(h,i)=>parseInt(h[i>>2]||'0',16)>>(i&3)&1;
 const hexSet=(h,i)=>{const a=h.padEnd((i>>2)+1,'0').split('');a[i>>2]=(parseInt(a[i>>2],16)|1<<(i&3)).toString(16);return a.join('')};
@@ -644,7 +646,7 @@ function worldTick(){if(uc||inside)return;const px=S.x/T,py=(S.y+3)/T,dark=isDar
  inSafe=!!SAFEM[Math.floor(py)*W+Math.floor(px)];
  POI_AT.forEach((e,i)=>{if(!e||POIS[i].night&&!dark)return;if(Math.hypot(Math.max(e.x-px,0,px-e.x-e.w),Math.max(e.y-py,0,py-e.y-e.h))>3)return;
   if(!hexGet(S.disc,i))discover(i);jobVisit(POIS[i].id)})}
-function discover(i){const p=POIS[i],e=POI_AT[i],r=p.reward||{},xp=clampN(r.xp,500),g=clampN(r.gold,500),it=ITEMS[r.item]?r.item:null,n=it?clampN(r.n,20)||1:0,x=(e.x+e.w/2)*T,y=e.y*T;
+function discover(i){const p=POIS[i],e=POI_AT[i],r=p.reward||{},xp=clampN(r.xp,500),g=clampN(r.gold,500),it=isItem(r.item)?r.item:null,n=it?clampN(r.n,20)||1:0,x=(e.x+e.w/2)*T,y=e.y*T;
  S.disc=hexSet(S.disc,i);sys(`Discovered: ${p.name}. ${p.text||''}`);
  toast(`Discovered: ${p.name}`,2);if(xp){gainCombat(xp);float(`+${xp} xp`,x,y-8,'#ffe9a8')} // a level-up toast queues after it
  if(g){S.gold+=g;float(`+${g} gold`,x,y-14)}if(it){S.inv[it]+=n;float(`+${n} ${n>1&&it==='gem'?'gems':ITEMS[it].n.toLowerCase()}`,x,y-20,'#9dd6ff')} // v0.14 (QA): paid at last
@@ -655,14 +657,14 @@ function talkOut(i){const o=OUTPOSTS[i],n=o.npc||{},nm=n.name||o.name,first=!hex
  if(jobTalk(n.id,nm))return;
  const k=talkN++,lines=first&&Array.isArray(n.hi)&&n.hi.length?n.hi.slice(0,2):[(S.beacons>>i&1)&&n.beaconLit&&k%2?n.beaconLit:pick(isDark()&&n.night&&n.night.length?n.night:n.day,k)||`Welcome to ${o.name}.`];
  const ch=[],sh=o.shop,j=JOBS[o.job],s=S.side[o.job];if(sh||o.service)dismount();
- if(sh&&[...(sh.sells||[]),...(sh.buys||[])].some(q=>Array.isArray(q)&&ITEMS[q[0]]))ch.push(['Trade',()=>openShop(i)]);
+ if(sh&&[...(sh.sells||[]),...(sh.buys||[])].some(q=>Array.isArray(q)&&isItem(q[0])))ch.push(['Trade',()=>openShop(i)]);
  if(o.service==='rest')ch.push(['Rest · 5 gold',()=>rest()]);else if(o.service==='smith')ch.push(['Smith',()=>openSmith(i)]);
  if(j&&s==null)ch.push([`Job: ${j.title}`,()=>offerJob(o.job,nm)]);
  else if(j&&s<j.steps.length&&j.steps[s].do==='bring'){const st=j.steps[s];ch.push([`Hand over ${st.n} ${ITEMS[st.what]?ITEMS[st.what].n.toLowerCase():st.what}`,()=>bring(o.job,nm)])}
  if(ch.length)ch.push(['Leave',null]);say(nm,lines,null,ch.length?ch:undefined)}
 function rest(){if(S.hp>=maxHp())return toast('You are rested already');if(S.gold<5)return toast('A bed is 5 gold');S.gold-=5;S.hp=maxHp();puff(S.x,S.y-12,10,['#7ee08a','#c8f7cf'],{sp:20,life:.7,g:-30});toast('You sleep an hour. Full health.');snd('eat',[500,.1,'sine']);hud();saveSoon()}
 // shop rows in Brenna's style: what the outpost sells (you buy) and what it buys (you sell); prices come from places.js
-function openShop(i){const o=OUTPOSTS[i],sh=o.shop||{},ok=a=>(Array.isArray(a)?a:[]).filter(q=>Array.isArray(q)&&ITEMS[q[0]]&&q[1]>0).map(([k,p])=>[k,Math.max(1,Math.round(p))]);
+function openShop(i){const o=OUTPOSTS[i],sh=o.shop||{},ok=a=>(Array.isArray(a)?a:[]).filter(q=>Array.isArray(q)&&isItem(q[0])&&q[1]>0).map(([k,p])=>[k,Math.max(1,Math.round(p))]);
  openPanel(o.name,body=>{const sells=ok(sh.sells),buys=ok(sh.buys);
   body.innerHTML=(sells.length?'<p><b>For sale</b></p>'+sells.map(([k,p])=>`<div class="row"><span>${ITEMS[k].n} · ${p} gold · you have ${S.inv[k]}</span><button data-b="${k}" data-p="${p}" ${S.gold>=p?'':'disabled'}>Buy 1</button></div>`).join(''):'')+
    (buys.length?'<p><b>Wanted</b></p>'+buys.map(([k,p])=>`<div class="row"><span>${ITEMS[k].n} · ${p} gold each · you have ${S.inv[k]}</span><button data-s="${k}" data-p="${p}" data-n="1" ${S.inv[k]?'':'disabled'}>Sell 1</button><button class="ghost" data-s="${k}" data-p="${p}" data-n="all" ${S.inv[k]?'':'disabled'}>Sell all</button></div>`).join(''):'')+`<p>You have ${S.gold} gold.</p>`;
@@ -746,7 +748,7 @@ function talkBrenna(){dismount();
  openPanel('Brenna the Merchant',body=>{
  const gr=forgeHtml(1)+toolHtml(1)+(S.stage>=25?`<div class="row"><span>Lantern Oil · 20 gold a flask · you have ${S.oil}</span><button data-oil="1" ${S.gold>=20?'':'disabled'}>Buy 1</button></div>`:''); // v0.13: oil for the beacons
  const dm=demand(dayStr(Date.now())),q=raid?'The Wyrm is bad for business and good for scale polish. I will take both.':S.raids?['Bring me anything that sparkles after a raid. I do not ask where it came from.','Raid Night means the ledger gets a new page. Page 8, I think. Page 8 is FULL of fights.'][hash(dayStr(Date.now()))%2]:S.stage>=25&&CH4.brenna?CH4.brenna:'I forge gear from iron ore, and I buy all you can carry. It all goes in the shift ledger: 200 years of nights, not one day off.';
- body.innerHTML=`<p>"${q}"</p>`+gr+`<p>"Today I pay double for ${ITEMS[dm].n.toLowerCase()}. Do not tell the market board." Everything else has a fixed price.</p>`+Object.keys(ITEMS).map(k=>`<div class="row"><span>${ITEMS[k].n} · ${sellP(k)} gold each${k===dm?' · <b>wanted today: double price</b>':''} · you have ${S.inv[k]}</span><button data-s="${k}" data-n="1" ${S.inv[k]?'':'disabled'}>Sell 1</button><button class="ghost" data-s="${k}" data-n="all" ${S.inv[k]?'':'disabled'}>Sell all</button></div>`).join('');
+ body.innerHTML=`<p>"${q}"</p>`+gr+`<p>"Today I pay double for ${ITEMS[dm].n.toLowerCase()}. Do not tell the market board." Everything else has a fixed price.</p>`+shownItems().map(k=>`<div class="row"><span>${ITEMS[k].n} · ${sellP(k)} gold each${k===dm?' · <b>wanted today: double price</b>':''} · you have ${S.inv[k]}</span><button data-s="${k}" data-n="1" ${S.inv[k]?'':'disabled'}>Sell 1</button><button class="ghost" data-s="${k}" data-n="all" ${S.inv[k]?'':'disabled'}>Sell all</button></div>`).join('');
  forgeBind(body,1);body.querySelectorAll('[data-oil]').forEach(b=>b.onclick=()=>{if(S.gold<20)return;S.gold-=20;S.oil++;snd('coin',[700,.1]);toast('+1 lantern oil');hud();saveSoon();drawPanel()});
  body.querySelectorAll('button[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s,n=b.dataset.n==='all'?S.inv[k]:1;if(!n)return;S.inv[k]-=n;const g=n*sellP(k);S.gold+=g;S.earned+=g;if(S.stage===16&&k===demand(dayStr(Date.now())))S.qn+=n;snd('sell',[700,.08]);toast(`+${g} gold`);hud();saveSoon();drawPanel()});
 })}
@@ -804,7 +806,7 @@ function pdocTick(){if(!NET.db)return;const now=Date.now(),live=new Set(Object.v
 const homeOf=id=>id===(me||'local')?S.home:PDOC[id]&&PDOC[id].home;
 
 // ---------- market ----------
-const validListing=d=>d&&typeof d.seller==='string'&&ITEMS[d.item]&&Number.isInteger(d.qty)&&d.qty>0&&d.qty<1000&&Number.isInteger(d.price)&&d.price>0&&d.price<10000;
+const validListing=d=>d&&typeof d.seller==='string'&&isItem(d.item)&&Number.isInteger(d.qty)&&d.qty>0&&d.qty<1000&&Number.isInteger(d.price)&&d.price>0&&d.price<10000;
 function openMarket(){dismount();
  if(!NET.db)return say('Market Board',['The market needs a link to the other players. Right now you play alone, but Brenna still buys your wares.']);
  openPanel('Market Board',body=>{
@@ -812,7 +814,7 @@ function openMarket(){dismount();
   let h=`<div class="tabs">${tabs.map((t,i)=>`<button aria-pressed="${panel.tab===i}" data-tab="${i}">${t}</button>`).join('')}</div>`;
   if(panel.tab===0){const open=listings.filter(l=>!l.buyer&&l.seller!==me);
    h+=open.length?open.map(l=>`<div class="row"><span>${l.qty} ${ITEMS[l.item].n} · ${l.price} gold · sold by ${esc(nameOf(l.seller))}</span><button data-buy="${esc(l.id)}" ${S.gold>=l.price?'':'disabled'}>Buy</button></div>`).join(''):'<p>Nothing is for sale right now. Post something yourself under Sell.</p>'}
-  if(panel.tab===1){h+=`<p>The wares leave your bag when the listing is posted. You get the gold when someone buys.</p><form class="form" id="sellf"><label>Item<select id="si">${Object.keys(ITEMS).map(k=>`<option value="${k}">${ITEMS[k].n} (${S.inv[k]})</option>`).join('')}</select></label><label>Amount<input id="sq" type="number" min="1" max="999" value="1" inputmode="numeric"></label><label>Total price<input id="sp" type="number" min="1" max="9999" value="5" inputmode="numeric"></label><button>Put up for sale</button></form>`}
+  if(panel.tab===1){h+=`<p>The wares leave your bag when the listing is posted. You get the gold when someone buys.</p><form class="form" id="sellf"><label>Item<select id="si">${shownItems().map(k=>`<option value="${k}">${ITEMS[k].n} (${S.inv[k]})</option>`).join('')}</select></label><label>Amount<input id="sq" type="number" min="1" max="999" value="1" inputmode="numeric"></label><label>Total price<input id="sp" type="number" min="1" max="9999" value="5" inputmode="numeric"></label><button>Put up for sale</button></form>`}
   if(panel.tab===2){const mine=listings.filter(l=>l.seller===me);
    h+=mine.length?mine.map(l=>`<div class="row"><span>${l.qty} ${ITEMS[l.item].n} · ${l.price} gold${l.buyer?' · sold, the gold is on its way':''}</span>${l.buyer?'':`<button class="ghost" data-cancel="${esc(l.id)}">Withdraw</button>`}</div>`).join(''):'<p>You have no listings.</p>'}
   body.innerHTML=h;
@@ -825,7 +827,7 @@ function openMarket(){dismount();
 let marketBusy=false;
 async function list(item,qty,price){
  if(tooNew)return toast('Reload the page first: this page is older than your save.');if(marketBusy)return;
- if(!ITEMS[item]||!(qty>0)||qty>999||!(price>0)||price>9999)return toast('Check amount and price');
+ if(!isItem(item)||!(qty>0)||qty>999||!(price>0)||price>9999)return toast('Check amount and price');
  if(S.inv[item]<qty)return toast('You do not have enough');
  if(listings.filter(l=>l.seller===me).length>=8)return toast('At most 8 listings at a time');
  marketBusy=true;S.inv[item]-=qty;hud();
@@ -974,8 +976,8 @@ function hurt(d,m){
  hpHud();
 }
 function eat(){
- if(eatCd>0)return;if(S.inv.fish<1)return toast('You have no fish');if(S.hp>=maxHp())return toast('You are at full health');
- const h=fishHeal();eatCd=1;puff(S.x,S.y-12,10,['#7ee08a','#c8f7cf'],{sp:20,life:.7,g:-30});S.inv.fish--;S.hp=Math.min(maxHp(),S.hp+h);float(`+${h} health`,S.x,S.y-22,'#7ee08a');snd('eat',[500,.1,'sine']);hud();saveSoon();
+ const fk=FOODS.find(k=>S.inv[k]>0);if(eatCd>0)return;if(!fk)return toast('You have no fish');if(S.hp>=maxHp())return toast('You are at full health');
+ const h=fishHeal()+(ITEMS[fk].heal||0);eatCd=1;puff(S.x,S.y-12,10,['#7ee08a','#c8f7cf'],{sp:20,life:.7,g:-30});S.inv[fk]--;S.hp=Math.min(maxHp(),S.hp+h);float(`+${h} health`,S.x,S.y-22,'#7ee08a');snd('eat',[500,.1,'sine']);hud();saveSoon();
 }
 $('eat').onclick=$('eatq').onclick=eat;
 const mfree=(x,y)=>!tileSolid(Math.floor(x/T),Math.floor(y/T))&&(uc||!SAFEM[Math.floor(y/T)*W+Math.floor(x/T)]); // v0.13: no monster steps into an outpost's safe zone
@@ -1042,6 +1044,7 @@ function coop(){for(const m of CORE){if(m.dead)continue;const n=Object.values(pe
 
 // ---------- interaction ----------
 let busy=null;const regrow=[];
+const workOf=b=>!b?0:b.tx==null?1:b.k==='fish'?4:b.v===1||b.v===11?2:3; // what the hands are doing: 1 building, 2 axe, 3 pick, 4 rod (also sent to the other knights)
 const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 // what E would do right now -> {k,h,...} (h = the hint shown above the knight) or null; mo = a monster in reach, if any
 function probe(mo){
@@ -1077,13 +1080,16 @@ function act(){
  const p=probe();if(!p)return toast('There is nothing to do here');
  const k=p.k,tx=p.tx,ty=p.ty;
  if(k==='aldric')talkAldric();else if(k==='brenna')talkBrenna();else if(k==='wick')talkWick();else if(k==='sack')takeSack();
- else if(k==='tree'){const oak=p.v===11;if(oak&&skLvl('wood')<ITEMS.oak.lv)return toast('Oaks require Woodcutting '+ITEMS.oak.lv);busy={k:oak?'oak':'wood',t:(Math.max(.5,1.3-skLvl('wood')*.06)+(oak?.6:0))*(1-.2*S.tools.axe),tx,ty};busy.max=busy.t;snd('chop',[220,.08,'triangle'])}
- else if(k==='rock'){const ore=p.v===12;if(ore&&skLvl('mine')<ITEMS.iron.lv)return toast('Iron ore requires Mining '+ITEMS.iron.lv);busy={k:ore?'iron':'stone',t:(Math.max(.6,1.4-skLvl('mine')*.06)+(ore?.6:0))*(1-.2*S.tools.pick),tx,ty};busy.max=busy.t;snd(ore?'mine_ore':'mine',[330,.08,'triangle'])}
+ else if(k==='tree'||k==='rock'){const tr=k==='tree',sk=tr?'wood':'mine',kd=tr?treeKind(tx,ty,p.v):rockKind(tx,ty,p.v),it=ITEMS[kd],L=skLvl(sk),plain=tr?'wood':'stone';let g=kd;
+  if(L<it.lv){if(p.v>10)return toast(tr?'Oaks require Woodcutting '+it.lv:'Iron ore requires Mining '+it.lv); // oaks and iron stand on tiles of their own and stay shut, as before
+   g=plain;if(!lowHint[kd]){lowHint[kd]=1;toast(`${it.n} needs ${SKILL[sk].n} ${it.lv}. Until then this one gives plain ${plain}.`)}} // v0.16: a pine, willow, palm or ore vein below its level gives the plain thing, so nobody is ever stuck
+  busy={k:g,v:p.v,t:(Math.max(tr?.5:.6,(tr?1.3:1.4)-L*.06)+(g===plain?0:.6))*(1-.2*S.tools[tr?'axe':'pick']),tx,ty};busy.max=busy.t;snd(tr?'chop':g===plain?'mine':'mine_ore',[tr?220:330,.08,'triangle'])}
  else if(k==='well')useWell();else if(k==='up')ucUp();else if(k==='stairs')ucDown();else if(k==='chest')ucChest(tx,ty);else if(k==='lan')ucLantern();
  else if(k==='market')openMarket();else if(k==='plot')usePlot(p.id);else if(k==='lamp')useLamp(p.i);else if(k==='scrap')readScrap(p.i);else if(k==='daily')openDaily();else if(k==='stone')useStone(p.i);else if(k==='water')toast(p.t);
  else if(k==='rosk'||k==='stable')talkRosk();else if(k==='onpc')talkOut(p.i);else if(k==='trav')talkTrav(p.i);else if(k==='beacon')useBeacon(p.i);else if(k==='sign')toast(SIGNS[p.i].t);else if(k==='poi')say(POIS[p.i].name,[POIS[p.i].text||'Nothing more to see. Nice view, though.']);
  else if(k==='fish'){busy={k:'fish',t:Math.max(.9,2.2-skLvl('fish')*.08)*(1-.2*S.tools.rod),tx,ty,i:p.i};busy.max=busy.t;snd('fish_cast',[260,.1,'sine'])}
 }
+const lowHint={},gives=(kd,plain)=>kd===plain||skLvl(ITEMS[kd].skill)<ITEMS[kd].lv; // v0.16: this tree or rock gives this knight the plain thing
 function takeSack(){const k=S.sack;if(!k)return;for(const i in k.inv)S.inv[i]+=k.inv[i];S.sack=null;toast('You got your sack back');snd('chest',[600,.1]);puff(k.x,k.y,8,['#c9a066','#8a5a2b'],{sp:30,life:.4});hud();saveSoon()}
 // ---------- daily board: three tasks seeded by the local date (gather, slay, fish) ----------
 const dayStr=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -1100,10 +1106,19 @@ function openDaily(){openPanel('Daily Board',body=>{const D=daily(),ts=dailyTask
  body.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d,t=ts[i];if(D.c[i]||D.p[i]<t.n)return;D.c[i]=1;S.gold+=t.g;snd('coin',[700,.1]);toast(`+${t.g} gold`);
   if(D.c.every(Boolean)&&!D.g){D.g=1;S.inv.gem++;S.streak=S.streakD===dayStr(Date.now()-864e5)?S.streak+1:1;S.streakD=D.d;toast(`All daily tasks done! +1 gem. Streak: ${S.streak} ${S.streak===1?'day':'days'}`);sys(`You finished today's board. Streak: ${S.streak}.`);snd('quest',[990,.2,,120])}
   hud();saveSoon();drawPanel()})})}
+// the water a fishing spot lies in (sea, lake, swamp; anything else is a river) and the region of the land beside it
+function spotWater(i){const f=FISH[i];if(!f)return['river','meadow'];const r=region(f.x,f.y),l=v=>v===0||v===4||v===10;let sh=r;for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]])if(l(get(f.x+a,f.y+b))){sh=region(f.x+a,f.y+b);break}
+ return[r==='sea'||r==='lake'||r==='swamp'?r:'river',sh]}
+const ksRnd=()=>(window.KSRND||Math.random)(); // tests pin the draw
 function finish(b){
- const G={wood:[1,40],oak:[11,60],stone:[2,50],iron:[12,70]}; // the tile it comes from and its regrow time; skill and XP are in ITEMS
- if(G[b.k]){const [v,rt]=G[b.k],{skill:sk,xp}=ITEMS[b.k],q=Math.random()<perk(sk)?2:1;set(b.tx,b.ty,v===1||v===11?8:9);S.inv[b.k]+=q;gain(sk,xp);dailyProg(0,q,b.k);float(`+${q} `+ITEMS[b.k].n.toLowerCase(),b.tx*T+8,b.ty*T);regrow.push({x:b.tx,y:b.ty,v,t:rt});snd(b.k==='wood'||b.k==='oak'?'chop':b.k==='iron'?'mine_ore':'mine',[440,.1]);if(sk==='wood')leaves(b.tx*T+8,b.ty*T,9,v===11);puff(b.tx*T+8,b.ty*T+6,12,sk==='wood'?['#a8743c','#6b4420','#58a14a']:['#9aa1b4','#7f8598','#c3c9d8'],{sp:45,life:.5,g:120})}
- if(b.k==='fish'){if(FISH[b.i])FISH[b.i].rest=performance.now()+2e4;if(S.stage===15)S.qn++;S.inv.fish++;S.fished++;gain('fish',ITEMS.fish.xp);dailyProg(2,1);float('+1 fish',b.tx*T+8,b.ty*T,'#9dd6ff');puff(b.tx*T+8,b.ty*T+8,12,['#9cc4ee','#ffffff'],{sp:35,life:.5,g:120});snd('fish_catch',[600,.1,'sine'])}
+ if(b.v){const v=b.v,tr=v===1||v===11,{skill:sk,xp}=ITEMS[b.k],q=ksRnd()<perk(sk)?2:1,ore=!tr&&b.k!=='stone'; // b.v: the tile it came from; skill and XP are in ITEMS; it grows back after 40-70 s
+  set(b.tx,b.ty,tr?8:9);S.inv[b.k]+=q;gain(sk,xp);dailyProg(0,q,b.k);float(`+${q} `+ITEMS[b.k].n.toLowerCase(),b.tx*T+8,b.ty*T);regrow.push({x:b.tx,y:b.ty,v,t:{1:40,11:60,2:50,12:70}[v]});snd(tr?'chop':ore?'mine_ore':'mine',[440,.1]);if(tr)leaves(b.tx*T+8,b.ty*T,9,v===11);
+  if(ore&&skLvl('mine')>=GEM_LV&&ksRnd()<.025){S.inv.gem++;float('+1 gem',b.tx*T+8,b.ty*T-10,'#9dd6ff');snd('coin',[990,.12])} // v0.16: Mining 25
+  puff(b.tx*T+8,b.ty*T+6,12,tr?['#a8743c','#6b4420','#58a14a']:['#9aa1b4','#7f8598','#c3c9d8'],{sp:45,life:.5,g:120})}
+ if(b.k==='fish'){if(FISH[b.i])FISH[b.i].rest=performance.now()+2e4;if(S.stage===15)S.qn++; // v0.16: which fish depends on the water, the shore, your level and the hour
+  const [wa,sh]=spotWater(b.i),k=fishPick(wa,sh,skLvl('fish'),isDark(),ksRnd()),cm=fishCm(k,ksRnd()),f=ITEMS[k],e=S.book[k]||(S.book[k]=[0,0]),first=!e[0],best=cm>e[1];
+  S.inv[k]++;S.fished++;e[0]++;if(best)e[1]=cm;gain('fish',f.xp);dailyProg(2,1);float(`+1 ${f.n.toLowerCase()} · ${cm} cm`,b.tx*T+8,b.ty*T,'#9dd6ff');puff(b.tx*T+8,b.ty*T+8,12,['#9cc4ee','#ffffff'],{sp:35,life:.5,g:120});snd('fish_catch',[600,.1,'sine']);
+  if(first&&k!=='fish'){toast(`New in your Fish Book: ${f.n} (${f.r.toLowerCase()})`);sys(`You landed your first ${f.n.toLowerCase()}, ${cm} cm. It is in the Fish Book now (Your Knight, Fish Book).`)}}
  if(b.k==='build'){finishBuild(b);return}
  hud();saveSoon();
 }
@@ -1177,7 +1192,7 @@ function onChat(m){
  if(typeof d.t==='string'){const t=d.t.slice(0,140);openChat();if(sheet!=='chat')$('tabchat').classList.add('new');log(`<b>${who}:</b> ${esc(t)}`);bubbles[m.peer]={t,until:performance.now()+5000}}
  else if(d.sys==='build'&&[1,2,3,4,5].includes(d.lv))sys(`${id?nameOf(id):'A knight'} built a ${LEVELS[d.lv].n.toLowerCase()}.`);
  else if(d.sys==='boss'&&BOSS[d.b])sys(`${id?nameOf(id):'A knight'} relieved ${BOSS[d.b].n} of duty!`);
- else if(d.sys==='list'&&ITEMS[d.item]&&Number.isInteger(d.qty)&&Number.isInteger(d.price))sys(`${id?nameOf(id):'A knight'} put ${d.qty} ${ITEMS[d.item].n} up for sale for ${d.price} gold.`);
+ else if(d.sys==='list'&&isItem(d.item)&&Number.isInteger(d.qty)&&Number.isInteger(d.price))sys(`${id?nameOf(id):'A knight'} put ${d.qty} ${ITEMS[d.item].n} up for sale for ${d.price} gold.`);
 }
 
 // ---------- peers ----------
@@ -1188,7 +1203,7 @@ function onPeersChange(ch){
   if(!Number.isFinite(pr.x)||!Number.isFinite(pr.y)||pr.in||pr.uc)return;live.add(p.peer); // in a house or down in the Undercroft: not in the overworld
   const id=p.by||(typeof pr.id==='string'?pr.id:null);
   const q=peers[p.peer]||(peers[p.peer]={x:pr.x,y:pr.y,id,color:colorOf(id||p.peer)});
-  q.tx=Math.max(0,Math.min(W*T,pr.x));q.ty=Math.max(0,Math.min(H*T,pr.y));q.f=DIRS[pr.f]?pr.f:'down';q.w=!!pr.w;q.id=id;q.color=colorOf(id||p.peer);q.busy=!!pr.b;q.lk=lkOk(pr.lk)});
+  q.tx=Math.max(0,Math.min(W*T,pr.x));q.ty=Math.max(0,Math.min(H*T,pr.y));q.f=DIRS[pr.f]?pr.f:'down';q.w=!!pr.w;q.id=id;q.color=colorOf(id||p.peer);q.busy=!!pr.b;q.wk=pr.b===2||pr.b===3||pr.b===4?pr.b:0;q.lk=lkOk(pr.lk)});
  ch.joined.forEach(p=>{if(!p.sameTab&&!p.isMe&&p.kind==='viewer'&&p.by&&!announced.has(p.by)){announced.add(p.by);resolveNames([p.by]).then(()=>sys(`${nameOf(p.by)} has entered the village.`))}});
  for(const k in peers)if(!live.has(k))delete peers[k];
  resolveNames(Object.values(peers).map(p=>p.id));if(ch.joined.length||ch.left.length)hud();
@@ -1199,7 +1214,7 @@ function sendPresence(now){
  // v0.10: lk = the look (cape index ×4 + crest index, -1 none); uc = the floor you are on underground (0 above). Below, you stand at the well
  // as far as the world knows, with in:1 too so a v0.9 client also hides you.
  const lk=lkOf();
- const p=uc?{x:WELL.x,y:WELL.y,f:'down',w:0,b:0,id:me,in:1,uc:uc.f,lk}:{x:Math.round(S.x),y:Math.round(S.y),f:S.face,w:walking&&!inside?1:0,b:busy?1:0,id:me,in:inside?1:0,uc:0,lk};const k=JSON.stringify(p);
+ const p=uc?{x:WELL.x,y:WELL.y,f:'down',w:0,b:0,id:me,in:1,uc:uc.f,lk}:{x:Math.round(S.x),y:Math.round(S.y),f:S.face,w:walking&&!inside?1:0,b:workOf(busy),id:me,in:inside?1:0,uc:0,lk};const k=JSON.stringify(p);
  if(k===lastPres)return;lastPres=k;presT=now;NET.room.presence(p).catch(()=>{});
 }
 
@@ -1348,7 +1363,7 @@ function frame(ms){
   if(raid&&(raid.say-=dt)<=0){raid.say=9;wyrmSay(WYRM_SAY[raid.n++%WYRM_SAY.length],4000)}}
  if((qtT-=dt)<=0){qtT=.4;qTarget=questTarget()}
  if(walking&&!inside&&(stepAcc+=dt)>(S.ride?.25:.22)){stepAcc=0;stepFx()}
- if(busy&&busy.tx!=null&&(chipAcc+=dt)>.3){chipAcc=0;if(busy.k!=='fish')sfx(busy.k==='wood'||busy.k==='oak'?'chop':busy.k==='iron'?'mine_ore':'mine');puff(busy.tx*T+8,busy.ty*T+8,3,busy.k==='fish'?['#9cc4ee']:busy.k==='wood'||busy.k==='oak'?['#a8743c','#6b4420']:['#9aa1b4','#c3c9d8'],{sp:30,life:.3,g:100});if(busy.k==='wood'||busy.k==='oak')leaves(busy.tx*T+8,busy.ty*T,1,busy.k==='oak')}
+ if(busy&&busy.tx!=null&&(chipAcc+=dt)>.3){chipAcc=0;const w=workOf(busy);if(w!==4)sfx(w===2?'chop':busy.k==='stone'?'mine':'mine_ore');puff(busy.tx*T+8,busy.ty*T+8,3,w===4?['#9cc4ee']:w===2?['#a8743c','#6b4420']:['#9aa1b4','#c3c9d8'],{sp:30,life:.3,g:100});if(w===2)leaves(busy.tx*T+8,busy.ty*T,1,busy.v===11)}
  if(uc)ucLook();else{worldTick();critMove(dt)}
  const rg=uc?'undercroft':region(Math.floor(S.x/T),Math.floor(S.y/T));if(rg===curReg)regT=0;else if((regT+=dt)>.7||rg==='village'||curReg==='village'){regT=0;curReg=rg;if(!inside)toast(REG[rg]||'',0)}
  updateMons(dt,-Math.cos(S.time*2*Math.PI)>.35);
@@ -1405,7 +1420,7 @@ function actInside(){
 function openChest(send){openPanel(send?'Saddlebags: send home':'Your Chest',body=>{
  const row=(nm,have,inC,key)=>`<div class="row"><span>${nm} · carried ${have} · in chest ${inC}</span><button data-in="${key}" ${have?'':'disabled'}>${send?'Send home':'Put in'}</button>${send?'':`<button class="ghost" data-out="${key}" ${inC?'':'disabled'}>Take out</button>`}</div>`;
  body.innerHTML=(send?`<p>${esc(S.horse.n)} carries it home to your chest, where it is safe when you fall. Taking things out is done at home.</p>`:'<p>What lies in the chest is not lost when you fall in battle.</p>')+row('Gold',S.gold,S.chest.gold,'gold')+Object.keys(ITEMS).filter(k=>S.inv[k]||S.chest.inv[k]).map(k=>row(ITEMS[k].n,S.inv[k],S.chest.inv[k]||0,k)).join('');
- const mv=(k,into)=>{if(k==='gold'){if(into){S.chest.gold+=S.gold;S.gold=0}else{S.gold+=S.chest.gold;S.chest.gold=0}}else if(ITEMS[k]){if(into){S.chest.inv[k]=(S.chest.inv[k]||0)+S.inv[k];S.inv[k]=0}else{S.inv[k]+=S.chest.inv[k]||0;delete S.chest.inv[k]}}snd('chest',[600,.06]);hud();saveSoon();drawPanel()};
+ const mv=(k,into)=>{if(k==='gold'){if(into){S.chest.gold+=S.gold;S.gold=0}else{S.gold+=S.chest.gold;S.chest.gold=0}}else if(isItem(k)){if(into){S.chest.inv[k]=(S.chest.inv[k]||0)+S.inv[k];S.inv[k]=0}else{S.inv[k]+=S.chest.inv[k]||0;delete S.chest.inv[k]}}snd('chest',[600,.06]);hud();saveSoon();drawPanel()};
  body.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>mv(b.dataset.in,true));body.querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>mv(b.dataset.out,false));
 })}
 function drawInside(t,dt){
@@ -1432,7 +1447,7 @@ ctx.drawImage(vigC(),0,0);
 // ---------- v0.10 chapter 3: the Undercroft (floors from genFloor in world.js; combat, AI, light and particles are the overworld's) ----------
 const MOK=k=>typeof MO_FN==='object'&&!!MO_FN[k]; // does the art draw this monster key yet? if not, its fb sprite stands in
 // knight() takes the look as its 13th argument (art contract); until the art knows it, a plain crest is drawn on the helmet
-function drawKnight(x,y,face,step,tab,atk,roll,glow,cape,idle,hit,look,riding){knight(x,y,face,step,tab,atk,roll,glow,cape,idle,hit,0,look,riding);
+function drawKnight(x,y,face,step,tab,atk,roll,glow,cape,idle,hit,look,riding,wk,wp){knight(x,y,face,step,tab,atk,roll,glow,cape,idle,hit,0,look,riding,wk,wp);
  if(look&&look.crest!=='none'&&knight.length<13&&!roll){x=Math.round(x);y=Math.round(y)-25-(step&1);const c=look.crest;
   if(c==='plume'){R(x-1,y,3,6,'#1a1420');R(x,y+1,1,4,'#c03a3a')}else if(c==='crest'){R(x-1,y+1,3,5,'#1a1420');R(x,y+2,1,3,'#f5b942')}else{R(x-2,y-1,5,5,'#1a1420');R(x-1,y,3,3,'#ffd97a')}}}
 const drawTrinket=(x,y,k)=>typeof trinket==='function'?trinket(x,y,k):(R(x,y,8,8,'#1a1420'),R(x+1,y+1,6,6,{shard:'#ffd97a',page:'#efe6cc',buckle:'#9aa1b4'}[k]),R(x+3,y+3,2,2,'#1a1420'));
@@ -1541,7 +1556,7 @@ let ranks=null,ranksBusy=false; // the leaderboard, read from the players list e
 function openKnight(tab){ranks=null;openPanel('Your Knight',renderKnight);if(tab)panel.tab=tab;drawPanel()}
 function setLook(v){S.look=validLook(v);hud();saveSoon();drawPanel()}
 function renderKnight(body){
- body.innerHTML=`<div class="tabs">${['Look','Trinkets','Deepest knights','Jobs','Home'].map((t,i)=>`<button aria-pressed="${panel.tab===i}" data-tab="${i}">${t}</button>`).join('')}</div><div id="kbox"></div>`;
+ body.innerHTML=`<div class="tabs">${['Look','Trinkets','Deepest knights','Jobs','Home','Fish Book'].map((t,i)=>`<button aria-pressed="${panel.tab===i}" data-tab="${i}">${t}</button>`).join('')}</div><div id="kbox"></div>`;
  body.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{panel.tab=+b.dataset.tab;drawPanel()});
  const box=body.querySelector('#kbox'),paint=(c,fn)=>{ctx=c.getContext('2d');try{fn()}finally{ctx=mainCtx}};
  if(panel.tab===0){const L=S.look||{cape:CAPES[0][0],crest:'none',emblem:0},cn=CAPES.find(c=>c[0]===L.cape)[1];
@@ -1553,6 +1568,10 @@ function renderKnight(body){
   box.querySelectorAll('[data-cape]').forEach(b=>b.onclick=()=>setLook({...L,cape:b.dataset.cape}));
   box.querySelectorAll('[data-crest]').forEach(b=>b.onclick=()=>setLook({...L,crest:b.dataset.crest}));
   box.querySelectorAll('[data-emblem]').forEach(b=>b.onclick=()=>setLook({...L,emblem:+b.dataset.emblem}))}
+ if(panel.tab===5){const got=FOODS.filter(k=>S.book[k]).length; // v0.16: the Fish Book, drawn from the item table: every kind, caught or not
+  box.innerHTML=`<p>Kinds landed: <b>${got}</b> of ${FOODS.length}. A fish goes in the book the first time you land one; the book keeps the count and your biggest.</p>`+FOODS.map(k=>{const f=ITEMS[k],e=S.book[k];
+   return `<div class="row fb" data-fish="${k}"><canvas class="tic fic${e?'':' off'}" width="16" height="10" aria-hidden="true"></canvas><span><b>${e?f.n:'???'}</b> · ${f.r} · Fishing ${f.lv}<small>${e?esc(f.d)+' ':''}Lives in ${f.at}.</small><small>${e?`Caught ${e[0]} · biggest ${e[1]?e[1]+' cm':'not measured'} · heals ${fishHeal()+(f.heal||0)} · ${f.p} gold`:skLvl('fish')<f.lv?`Needs Fishing ${f.lv} (you have ${skLvl('fish')}).`:'Not landed yet.'}</small></span></div>`}).join('');
+  box.querySelectorAll('canvas').forEach((c,i)=>paint(c,()=>fishIcon(0,1,S.book[FOODS[i]]?ITEMS[FOODS[i]].c:0)))}
  if(panel.tab===4){const lv=myLevel(); // v0.14: your home's look
   if(lv<1){box.innerHTML='<p>Build a house on your plot first, then make it yours here: roof, walls, door, garden and a name sign.</p>';return}
   const h=S.home||{roof:0,wall:0,door:0,garden:0,sign:''};
@@ -1779,7 +1798,7 @@ function draw(t,dt){
  const objs=[],labels=[],smoke=[],lampL=[],bangs=[]; // lampL: [x,y,radius] lights for the light map
  if(uc)ucObjs(objs,lampL,labels,x0,y0,x1,y1,t);else for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const v=map[y][x];
   if(v===1||v===11)objs.push([y*T+16,()=>tree(x*T,y*T,v===11)]);
-  else if(v===2||v===12)objs.push([y*T+15,()=>rock(x*T,y*T,v===12)]);
+  else if(v===2||v===12)objs.push([y*T+15,()=>rock(x*T,y*T,v)]);
   else if(v===13){if(get(x-1,y)!==13)objs.push([y*T+16,()=>board(x*T,y*T)])}
   else if(v===15)objs.push([y*T+15,()=>well(x*T,y*T)]);
   else if(v===18)objs.push([y*T+16,()=>wall(x*T,y*T)]);
@@ -1809,9 +1828,9 @@ function draw(t,dt){
  {const n=NPCS.find(n=>n.id==='rosk'),dx=S.x-n.x,dy=S.y-n.y,near=Math.hypot(dx,dy)<48;objs.push([n.y+7,()=>dNpc(n.x,n.y,near?Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up':'down','stablehand',0,t)]); // v0.14
   const px=(STABLE.x+3.5)*T+Math.sin(t*.13)*30,py=(STABLE.y-4)*T+6,mv=Math.abs(Math.cos(t*.13))>.35;if(Math.abs(px-camX-VW/2)<VW&&Math.abs(py-camY-VH/2)<VH)objs.push([py+7,()=>drawHorse(px,py,Math.cos(t*.13)>0?'right':'left',mv?Math.floor(t*5)%4:null,t,{coat:3,mane:1})])} // Rosk's own horse paces the paddock
  NPCS.forEach(n=>labels.push([n.x,n.y-(n.id==='brenna'?30:26),n.name,'#f5b942']));
- for(const k in peers){const p=peers[k],L=lkLook(p.lk),hh=hzHorse(PDOC[p.id]?PDOC[p.id].hz:-1),rh=hh&&hh.ride?horseLook(hh,L):0;objs.push([p.y+7,()=>drawKnight(p.x,p.y,p.f,p.w?Math.floor(p.wt*(rh?12:8))%4:0,p.color,0,0,sh,L?L.cape:p.color,p.w?0:t/1.6%1,0,L,rh)]);labels.push([p.x,p.y-(rh?39:27),nameOf(p.id),'#ffffff']);const b=bubbles[k];if(b&&b.until>performance.now())labels.push([p.x,p.y-37,b.t,'#ffe9a8',1])}}
+ for(const k in peers){const p=peers[k],L=lkLook(p.lk),hh=hzHorse(PDOC[p.id]?PDOC[p.id].hz:-1),rh=hh&&hh.ride?horseLook(hh,L):0;objs.push([p.y+7,()=>drawKnight(p.x,p.y,p.f,p.w?Math.floor(p.wt*(rh?12:8))%4:0,p.color,0,0,sh,L?L.cape:p.color,p.w?0:t/1.6%1,0,L,rh,p.w?0:p.wk)]);labels.push([p.x,p.y-(rh?39:27),nameOf(p.id),'#ffffff']);const b=bubbles[k];if(b&&b.until>performance.now())labels.push([p.x,p.y-37,b.t,'#ffe9a8',1])}}
  if(!title){const rh=S.ride&&S.horse&&!uc?horseLook(S.horse,S.look):0; // v0.14: knight() draws the horse under a rider (a trot at 12 steps a second)
-  objs.push([S.y+7,()=>drawKnight(S.x,S.y,S.face,walking?Math.floor(walkT*(rh?12:8))%4:0,myColor,swingT>0?1-swingT/.22:0,rollT>0?1-rollT/.35:0,sh,S.look?S.look.cape:0,walking?0:t/1.6%1,hurtT<.12?Math.min(.55,1-hurtT/.12):0,S.look,rh)])}
+  objs.push([S.y+7,()=>drawKnight(S.x,S.y,S.face,walking?Math.floor(walkT*(rh?12:8))%4:0,myColor,swingT>0?1-swingT/.22:0,rollT>0?1-rollT/.35:0,sh,S.look?S.look.cape:0,walking?0:t/1.6%1,hurtT<.12?Math.min(.55,1-hurtT/.12):0,S.look,rh,busy&&workOf(busy)>1?workOf(busy):0,busy?1-busy.t/busy.max:0)])}
  if(bubbles.me&&bubbles.me.until>performance.now())labels.push([S.x,S.y-31,bubbles.me.t,'#ffe9a8',1]);
  else if(!title&&!window.KSNOHUD&&!dlg&&!panel&&!busy){const h=probe(nearMon&&!nearMon.dead?nearMon:null);if(h)labels.push([S.x,S.y-29,keyTxt(h.h),'#ffe9a8'])}
  if(bossSay&&bossSay.until>performance.now())labels.push([bossSay.x,bossSay.y,bossSay.t,'#ffe9a8',1]);
@@ -1880,11 +1899,11 @@ matchMedia('(max-width:700px)').addEventListener('change',e=>{PHONE=e.matches;VW
 addEventListener('resize',layout);layout();
 paintWorld();loadLocal();unstuck();hud();requestAnimationFrame(frame);
 connect().catch(()=>offline());
-window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
+window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl,FOODS,isItem,fishOk,fishPick,fishCm,bookOf},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
  OUTPOSTS_AT:OUT_AT,POIS_AT:POI_AT,PLACED,SIGNS,TRAV,FOOT,SAFEM,placeMiss,SOLID:[...SOLID],get disc(){return S.disc},get side(){return S.side},get beacons(){return S.beacons},get met(){return S.met},
  get travellers(){return travDay()?TRAV.map((r,k)=>({...travPos(k),id:TRAVELLERS[r.i].id})):[]},kill:m=>killMon(m,true),discover,talkOut,useBeacon,data:{OUTPOSTS,POIS,JOBS,TRAVELLERS,CH4},
  get uc(){return uc},STABLE,NEWFP,get horse(){return S.horse},ride:()=>{toggleRide();return S.ride},rideK,buyHorse,upHorse,openStable,talkRosk,get tools(){return S.tools},buyTool,oilDur,get home(){return S.home},setHome,get toasts(){return toasts},get critters(){return crit},PDOC,lkOk,lkLook,lkOf,hurt,get busy(){return busy},homeOf,hzOk,hzHorse,validHome,validHorse,jobTarget,get track(){return S.track},set track(v){S.track=v},toast,openChest,setLook,
- setFs,get fs(){return LAY==='fs'},get layout(){return LAY},setSheet,get sheet(){return sheet},enterUndercroft:enterUC,leaveUndercroft:leaveUC,ucGen:genFloor,ucLos,WELL,openKnight,get look(){return S.look},set look(v){S.look=validLook(v);hud();saveSoon()}};
+ setFs,get fs(){return LAY==='fs'},get layout(){return LAY},setSheet,get sheet(){return sheet},enterUndercroft:enterUC,leaveUndercroft:leaveUC,ucGen:genFloor,ucLos,WELL,openKnight,settle,nearTile,gives,get fxT(){return fxT},workOf,treeKind,rockKind,spotWater,validListing,get book(){return S.book},get lowHint(){return lowHint},get look(){return S.look},set look(v){S.look=validLook(v);hud();saveSoon()}};
 }
 </script>
 </body>

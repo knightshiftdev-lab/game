@@ -433,6 +433,14 @@ const tl_LV=[['#3a7d33','#2f6b2a','#245a22','#58a14a','#6fae52'],['#3f8034','#33
 // leaf lobes as fractions of the canopy [x, y, width]: four lit ones up and left, three in shade down and right
 const tl_LB=[.31,0,.31, .12,.19,.38, 0,.43,.38, .38,.38,.38, .5,.14,.31, .69,.48,.31, .25,.62,.38];
 function tl_wind(x,y){const k=(window.KSWIND||0)*(.65+.35*Math.sin(tl_t*2.3+x*.13+y*.07));return k>.45?1:k<-.45?-1:0} // crown sway, 0..1 px
+// v0.16: what a tree or rock gives, read from its tile and where it stands (the same tests tree() and rock() draw by), so the world's layout is untouched.
+// tile 11 is an oak everywhere; tile 1 is a pine on snow and (one in three) in the woods, a palm on sand, a willow in the Swamp, else a plain tree.
+function treeKind(tx,ty,v){if(v===11)return 'oak';const g=tl_gi(tx,ty);return g===4?'pine':g===5?'palm':tl_h(tx,ty)%3===1&&tl_PR0(tx,ty)?'pine':region(tx,ty)==='swamp'?'willow':'wood'}
+// tile 12 is iron everywhere; a share of the plain rocks (tile 2) carries the ore of its region
+const tl_ORE={mount:['copper',.3],ash:['coal',.5],dragon:['coal',.5],snow:['silver',.25],desert:['gold_ore',.2]};
+const tl_RKN=['stone','copper','coal','silver','gold_ore'],tl_RKC=new Uint8Array(W*H); // each rock's kind is worked out once (rock() asks every frame)
+function rockKind(tx,ty,v){if(v===12)return 'iron';const i=ty*W+tx;let c=tl_RKC[i];if(!c){const o=tl_ORE[region(tx,ty)];c=tl_RKC[i]=1+(o&&whash(tx,ty,71)<o[1]?tl_RKN.indexOf(o[0]):0)}return tl_RKN[c-1]}
+const tl_WLV=['#6f9a4a','#5a8340','#466c34','#8db65c','#a6c96c']; // willow greens
 function tree(x,y,oak){
  const tx=x>>4,ty=y>>4,g=tl_gi(tx,y+8>>4),h=tl_h(tx,ty),f=tl_wind(x,y),sh=h%3,big=h>>>2&3; // big: 0 = small (one in four)
  if(g===4)return tl_pine(x,y,oak?4:3,oak?2-(sh&1):tl_PW[sh],x,1,tl_PN[0],f); // the oak stays the bigger pine, so the two still read apart
@@ -449,7 +457,7 @@ function tree(x,y,oak){
   return;
  }
  if(!oak&&sh===1&&tl_PR0(tx,ty))return tl_pine(x,y,big?4:3,big===3?1:2,x,0,tl_PN[1+(h>>>5&1)],f); // woods: the tall kind is a pine
- const i=(oak?6:0)+sh+(big?0:3),P=tl_LV[(oak?3:0)+(h>>>7)%3],w=tl_CW[i][0],ch=tl_CW[i][1],cx=x+8,top=y+(big?9:10)-ch,l=cx-(w>>1),o=i*16;
+ const wl=!oak&&region(tx,ty)==='swamp',i=(oak?6:0)+(wl?2:sh)+(big?0:3),P=wl?tl_WLV:tl_LV[(oak?3:0)+(h>>>7)%3],w=tl_CW[i][0],ch=tl_CW[i][1],cx=x+8,top=y+(big?9:10)-ch,l=cx-(w>>1),o=i*16;
  R(l+3,y+12,w,3,'#0000002e');R(l+5,y+11,w-4,5,'#0000002e'); // canopy shadow on the ground, cast to the lower right
  if(oak){R(x+4,y+8,8,8,tl_OL);R(x+2,y+12,12,4,tl_OL);
   R(x+5,y+8,6,7,'#6b4420');R(x+3,y+13,10,2,'#6b4420');R(x+5,y+8,2,7,'#8a5a2b');R(x+3,y+13,2,1,'#8a5a2b');
@@ -465,6 +473,7 @@ function tree(x,y,oak){
  for(let j=0;j<21;j+=3){const lw=Math.max(4,tl_LB[j+2]*w+.5|0),lx=l+(tl_LB[j]*w|0)+(j?0:f),ly=top+(tl_LB[j+1]*ch|0);
   if(j<12)tl_cl(lx,ly,lw,P[3],P[1]);else tl_cl(lx,ly,lw,P[0],P[2])}
  for(let j=0;j<12;j+=3)R(l+(tl_LB[j]*w|0)+1+(j?0:f),top+(tl_LB[j+1]*ch|0),2,1,P[4]);
+ if(wl)for(let j=0;j<6;j++){const sx=l+1+(j*(w-3)/5|0),sy=top+ch-(j%5?3:5),n=4+(h>>>j*2&3);R(sx+(j&1?f:0),sy,1,n,j&1?P[1]:P[0]);R(sx+f,sy+n,1,2,P[3])} // a willow: the wide crown, paler, with hanging strands that sway
  if(oak){const a='#c9954a';R(l+(w*.7|0),top+(ch*.12|0)+2,1,2,a);R(l+(w*.2|0),top+(ch*.42|0),1,2,a);R(l+(w*.62|0),top+(ch*.38|0),1,2,a);R(l+(w*.85|0),top+(ch*.6|0),1,2,a);R(l+(w*.35|0),top+(ch*.8|0),1,2,a)}
 }
 // pines grow among the leafy trees in the Wildwood, Goblin Woods and Darkwood
@@ -478,7 +487,7 @@ const tl_RS=new Int8Array([
  3,8,6,6, 8,10,5,4, 0,0,0,0,  2,4,8,9, 8,7,7,7, 1,11,4,3,      1,2,9,11, 8,5,8,9, 4,10,5,4]);     // cluster
 // one lump: outline rounded on top (radius 2) and flat on the ground (radius 1), lit top face with a bright rim, shaded right side and underside, a crack on big ones,
 // ore veins on iron, snow on top in the Frostlands. c: base, lit, rim light, shade, mid shade, dark, ore
-function tl_lump(X,Y,w,h,c,iron,sn,hh){
+function tl_lump(X,Y,w,h,c,iron,sn,hh){ // iron: 0, or the ore's [vein, glint] colours
  const th=(h+1)>>1;
  if(w>5&&h>4){R(X+2,Y-1,w-4,1,tl_OL);R(X+1,Y,w-2,h+1,tl_OL);R(X,Y+1,w,h-1,tl_OL);R(X-1,Y+2,w+2,h-3,tl_OL);
   R(X+2,Y,w-4,1,c[0]);R(X+1,Y+1,w-2,h-1,c[0]);R(X,Y+2,w,h-3,c[0]);
@@ -488,16 +497,17 @@ function tl_lump(X,Y,w,h,c,iron,sn,hh){
  }else{R(X,Y-1,w,h+2,tl_OL);R(X-1,Y,w+2,h,tl_OL);R(X,Y,w,h,c[0]);R(X,Y,w-1,th-1,c[1]);R(X,Y,w-2,1,c[2]);R(X+w-1,Y+1,1,h-1,c[3]);R(X,Y+h-1,w,1,c[3])}
  if(sn){R(X+1,Y,w-2,2,'#f6f9fc');R(X+(w>5?2:1),Y+2,w-(w>5?4:3),1,'#f6f9fc');R(X+w-3,Y+2,1,1,'#c9d6e6')}
  if(iron){const a=Y+th;
-  if(w>5){R(X+1,a-1,2,1,c[6]);R(X+2,a,4,1,c[6]);R(X+5,a+1,2,1,c[6]);R(X+w-4,Y+1,2,2,c[6]);R(X+2,Y+h-3,2,1,c[6]);R(X+3,a,1,1,'#e59a52');R(X+w-4,Y+1,1,1,'#ffb347')}
-  else{R(X+1,a,2,1,c[6]);R(X+1,a,1,1,'#e59a52')}
+  if(w>5){R(X+1,a-1,2,1,iron[0]);R(X+2,a,4,1,iron[0]);R(X+5,a+1,2,1,iron[0]);R(X+w-4,Y+1,2,2,iron[0]);R(X+2,Y+h-3,2,1,iron[0]);R(X+3,a,1,1,iron[1]);R(X+w-4,Y+1,1,1,iron[2]||iron[1])}
+  else{R(X+1,a,2,1,iron[0]);R(X+1,a,1,1,iron[1])}
+  if(!iron[2]&&w>5){R(X+w-5,Y+h-4,2,2,iron[0]);R(X+3,Y+2,2,1,iron[0]);R(X+w-4,Y+h-5,2,1,iron[1]);R(X+2,a-2,2,1,iron[1])} // v0.16 ores: two more nuggets, so the kind reads at a glance
  }
 }
-function rock(x,y,iron){
- const g=tl_gi(x>>4,y+8>>4),c=tl_RK[g===5?1:0],h=tl_h(x>>4,y>>4),z=iron?1+(h>>>2&1):tl_RZ[h>>>2&3],o=((h&3)*3+z)*12;
+function rock(x,y,v){ // v: the tile (2 a rock, 12 iron); its ore comes from rockKind
+ const g=tl_gi(x>>4,y+8>>4),c=tl_RK[g===5?1:0],h=tl_h(x>>4,y>>4),k=rockKind(x>>4,y>>4,v),iron=k==='iron'?[c[6],'#e59a52','#ffb347']:ITEMS[k].ore||0,z=v===12?1+(h>>>2&1):tl_RZ[h>>>2&3],o=((h&3)*3+z)*12;
  for(let i=o;i<o+12&&tl_RS[i+2];i+=4){const X=x+tl_RS[i],Y=y+tl_RS[i+1],w=tl_RS[i+2],e=tl_RS[i+3];R(X+1,Y+3,w+2,e,'#00000024');R(X+2,Y+4,w,e-1,'#00000024')} // soft shadow, lower right
  for(let i=o;i<o+12&&tl_RS[i+2];i+=4)tl_lump(x+tl_RS[i],y+tl_RS[i+1],tl_RS[i+2],tl_RS[i+3],c,iron,g===4,h>>>(i&15));
  if(iron){const p=Math.floor(tl_t*4+x*.7)%9,X=x+tl_RS[o]+2,Y=y+tl_RS[o+1]+(tl_RS[o+3]>>1); // one tiny blinking sparkle on the ore
-  if(p<2){if(p){R(X-1,Y,3,1,'#ffd97a');R(X,Y-1,1,3,'#ffd97a')}R(X,Y,1,1,'#fff6d8')}}
+  if(p<2&&k!=='coal'){const sc=k==='silver'?'#ffffff':'#ffd97a';if(p){R(X-1,Y,3,1,sc);R(X,Y-1,1,3,sc)}R(X,Y,1,1,'#fff6d8')}} // coal does not glint
 }
 const tl_RZ=[0,1,1,2]; // size odds: small, medium, medium, large
 // dead trees (v0.10, in the new tree style): three gnarled shapes [x, y, w, h] from the tile's top-left, base at y 15, mirrored on half the

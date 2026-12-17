@@ -283,6 +283,31 @@ function ac_swing(x,y,face,a){
  for(let r=6;r<=14;r+=2)ac_R(Math.round(px+c*r)-1,Math.round(py+s*r)-1,2,2,'#eef1f8');
  ac_R(Math.round(px+c*4)-1,Math.round(py+s*4)-1,2,2,'#f5b942');
 }
+// v0.16 work animations, drawn like the sword swing. ac_WK (set by knight() from its 15th argument): 2 an axe, 3 a pick, 4 a fishing rod;
+// ac_WP is how far the job is (0..1; other knights send none, so their bobber only bobs). Axe and pick: two frames, raised over the shoulder
+// and struck home (a spark off the pick), about three blows in two seconds. Rod: held out over the water, a line sagging to a red-and-white
+// bobber on the tile ahead; when the job is nearly done the fish bites, the bobber ducks under in a ring and the rod tip bends.
+let ac_WK=0,ac_WP=0;
+function ac_tool(x,y,face){
+ const d=face==='left'?-1:1,up=face==='up',dn=face==='down',base=face==='right'?0:dn?1.5708:up?-1.5708:3.1416,px=x+(face==='right'?3:face==='left'?-3:5),py=up?y-7:y-3;
+ if(ac_WK===4){let bite=ac_WP>.8,bob=bite?2:Math.sin(fxT*3+x)>0?0:1,tx=up||dn?x+7:x+d*14,ty=dn?y+6:up?y-21:y-17,bx=up||dn?x+1:x+d*20,by=(dn?y+18:up?y-11:y+4)+bob;
+  const t0=ty,ry=u=>Math.round(py+(t0-py)*u+(bite?u*u*3:0));ty=ry(1); // the rod bends under the bite
+  for(let i=0;i<=16;i++){const u=i/16;ac_R(Math.round(px+(tx-px)*u)-1,ry(u)-1,3,3,ac_O)}
+  for(let i=0;i<=16;i++){const u=i/16;ac_R(Math.round(px+(tx-px)*u),ry(u),1,1,i<11?'#8a5a2b':'#c9954a')}
+  for(let i=1;i<8;i++){const u=i/8;ac_R(Math.round(tx+(bx-tx)*u),Math.round(ty+(by-3-ty)*u+Math.sin(u*3.1416)*(bite?0:3)),1,1,'#ffffff')} // the line, slack until the bite
+  if(bite){ac_R(bx-4,by,9,1,'#ffffffaa');ac_R(bx-2,by-1,5,1,'#ffffff66');if(Math.floor(fxT*8)&1){ac_R(bx-4,by-3,1,1,'#dfeeff');ac_R(bx+4,by-2,1,1,'#dfeeff')}}
+  else ac_R(bx-2,by+1,5,1,'#ffffff55');
+  ac_R(bx-2,by-3,5,bite?3:5,ac_O);ac_R(bx-1,by-2,3,bite?1:2,'#d9533b');if(!bite)ac_R(bx-1,by,3,1,'#f7efdc');ac_R(bx,by-4,1,1,ac_O);
+ }else{const hit=fxT*1.5%1>.6,ang=base+d*(hit?.35:-1.35),c=Math.cos(ang),s=Math.sin(ang),qx=-s*d,qy=c*d,hx=px+c*11,hy=py+s*11,pick=ac_WK===3; // q: across the handle, the way the blow travels
+  for(let r=2;r<=11;r++)ac_R(Math.round(px+c*r)-1,Math.round(py+s*r)-1,3,3,ac_O);
+  if(pick)for(let k=-5;k<=5;k++)ac_R(Math.round(hx+qx*k+c*(k*k>9?-1:0))-1,Math.round(hy+qy*k+s*(k*k>9?-1:0))-1,3,3,ac_O);else for(let k=1;k<=5;k++)ac_R(Math.round(hx+qx*k)-2,Math.round(hy+qy*k)-2,5,5,ac_O);
+  for(let r=2;r<=11;r++)ac_R(Math.round(px+c*r),Math.round(py+s*r),1,1,r&1?'#8a5a2b':'#a8743c');
+  if(pick)for(let k=-5;k<=5;k++)ac_R(Math.round(hx+qx*k+c*(k*k>9?-1:0)),Math.round(hy+qy*k+s*(k*k>9?-1:0)),1,1,k*k>9?'#eef1f8':'#aeb8d3');
+  else for(let k=1;k<=5;k++)ac_R(Math.round(hx+qx*k)-1,Math.round(hy+qy*k)-1,3,3,k>3?'#eef1f8':k>1?'#aeb8d3':'#7f8bad'); // the axe head: dark at the eye, bright at the edge
+  if(hit&&pick&&fxT*1.5%1<.75){ac_R(Math.round(hx+qx*6),Math.round(hy+qy*6)-1,1,3,'#ffd97a');ac_R(Math.round(hx+qx*6)-1,Math.round(hy+qy*6),3,1,'#ffd97a')}
+ }
+ ac_R(px-2,py-2,4,4,ac_O);ac_R(px-1,py-1,2,2,'#aeb8d3'); // the gauntlet on the grip
+}
 function ac_leg(x,y,f,dx,lift,c){
  ac_m(x,f,dx-3,y,6,7-lift,ac_O);ac_m(x,f,dx+3,y+4-lift,1,3,ac_O);ac_m(x,f,dx-2,y,4,5-lift,c);ac_m(x,f,dx-2,y+5-lift,5,2,'#4a2f17');
 }
@@ -389,13 +414,13 @@ function ac_kroll(x,y,face,tab,cape,r,slit){
 // roll 0..1 draws him tucked and spinning; glow 0..1 lights the visor slit towards #ffd97a; cape is the cape colour (default #2d5f9a)
 // idle 0..1 is the breathing phase while he stands still (upper body rises 1 px for idle>=.5); hit 1..0 is the hit flash fading out:
 // a red rim round him while hit>.3 and the body tinted half way to #ffd9cf at 1, less as it fades; norim leaves the rim to the caller
-function knight(x,y,face,step,tab,attack,roll,glow,cape,idle,hit,norim,look,riding){
+function knight(x,y,face,step,tab,attack,roll,glow,cape,idle,hit,norim,look,riding,wk,wp){
  x=Math.round(x);y=Math.round(y);cape=look&&look.cape||cape||'#2d5f9a';ac_CR=look&&look.crest||'plume';ac_EM=look&&look.emblem>0&&look.emblem<8?look.emblem|0:0;
  const rd=riding&&!(roll>0)?riding:0,hs=rd?(!(step&3)&&idle>0?-1:step&3):0,hx=x,hy=y;
  if(rd){hs_draw(hx,hy,face,hs,fxT,rd,1);ac_RD=1;y-=12+(hs>0&&hs&1?1:0);if(face==='left'||face==='right')x+=face==='left'?2:-2;step=0;attack=0}
  const s=step&3,slit=ac_slit(glow>1?1:glow||0),br=!s&&!attack&&idle>=.5?1:0,h=hit>0?Math.min(1,hit):0;
  if(h>.3&&!norim)ac_krim(x,y,face,s,tab,attack,roll,glow,cape,slit,br);
- ac_W=Math.ceil(h*4);ac_kdraw(x,y,face,s,tab,attack,roll,glow,cape,slit,br);ac_W=0;
+ ac_WK=rd||roll>0||attack?0:wk|0;ac_WP=wp||0;ac_W=Math.ceil(h*4);ac_kdraw(x,y,face,s,tab,attack,roll,glow,cape,slit,br);ac_W=0;ac_WK=0;
  if(ac_CR==='lantern'&&!(roll>0))lights.push([x,y-(s&1)-br-20]);
  ac_CR='plume';ac_EM=0;if(rd){ac_RD=0;hs_draw(hx,hy,face,hs,fxT,rd,2)}
 }
@@ -407,12 +432,14 @@ function ac_kdraw(x,y,face,s,tab,attack,roll,glow,cape,slit,br){
  if(roll>0)return ac_kroll(x,y,face,tab,cape,roll>1?1:roll,slit);
  if(!ac_RD){ac_R(x-7,y+6,14,1,ac_SH);ac_R(x-6,y+7,12,1,ac_SH)}
  if(attack&&up)ac_swing(x,y,face,attack); // swung away from us: behind the body
+ if(ac_WK&&up)ac_tool(x,y,face);
  if(face==='left'||face==='right')ac_kside(x,y,face==='left'?-1:1,s,tab,attack,cape,slit,br);else ac_kfront(x,y,up,s,tab,attack,cape,slit,br);
  if(glow>0&&!up){ // soft halo around the lit slit
   const y1=y-(s&1)-br-13,f=face==='left'?-1:face==='right'?1:0;
   const ga=ctx.globalAlpha;ctx.globalAlpha=ga*Math.min(1,glow)*.25;if(f)ac_m(x,f,0,y1,5,3,'#ffd97a');else ac_R(x-4,y1,8,3,'#ffd97a');ctx.globalAlpha=ga;
  }
  if(attack&&!up)ac_swing(x,y,face,attack);
+ if(ac_WK&&!up)ac_tool(x,y,face);
 }
 
 // ---------- NPCs ----------
@@ -723,6 +750,9 @@ const ac_FISH=[
  ac_pm(['.....oo.','....obbo','...obsso','..obsswo','.ffoswo.','.fooo...','f.......','.d......']),
  ac_pm(['........','....d...','f..oooo.','ffobbbeo','ffosswwo','f..oooo.','........','........']),
  ac_pm(['.d......','f.......','.fooo...','.ffobso.','..obssbo','...osswo','....owwo','.....oo.'])];
+// v0.16: a fish for the Fish Book, 16x8 facing right, in the kind's colours c [back, flank, fin]; no c: the dark shape of one not landed yet
+const ac_FICON=ac_pm(['.......ooooo....','.oo..oobbbbboo..','offoobbbbbbbbbo.','offfobssssbbebbo','offfossssssssso.','offoosssssssoo..','.oo..ooffsoo....','.......oo.......']);
+function fishIcon(x,y,c){ac_pd(x,y,ac_FICON,c?{o:ac_O,b:c[0],s:c[1],f:c[2],e:ac_O}:{o:'#2a2233',b:'#3a3246',s:'#3a3246',f:'#3a3246',e:'#2a2233'})}
 function fishJump(x,y,t){
  t=t>1?1:t>0?t:0;
  ac_pd(Math.round(x),Math.round(y),ac_FISH[t<.35?0:t<.65?1:2],ac_FP);
