@@ -283,7 +283,7 @@ function ac_swing(x,y,face,a){
  for(let r=6;r<=14;r+=2)ac_R(Math.round(px+c*r)-1,Math.round(py+s*r)-1,2,2,'#eef1f8');
  ac_R(Math.round(px+c*4)-1,Math.round(py+s*4)-1,2,2,'#f5b942');
 }
-// v0.16 work animations, drawn like the sword swing. ac_WK (set by knight() from its 15th argument): 2 an axe, 3 a pick, 4 a fishing rod;
+// v0.16 work animations, drawn like the sword swing. ac_WK (set by knight() from its 15th argument): 2 an axe, 3 a pick, 4 a fishing rod, 5 a smith's hammer;
 // ac_WP is how far the job is (0..1; other knights send none, so their bobber only bobs). Axe and pick: two frames, raised over the shoulder
 // and struck home (a spark off the pick), about three blows in two seconds. Rod: held out over the water, a line sagging to a red-and-white
 // bobber on the tile ahead; when the job is nearly done the fish bites, the bobber ducks under in a ring and the rod tip bends.
@@ -298,11 +298,11 @@ function ac_tool(x,y,face){
   if(bite){ac_R(bx-4,by,9,1,'#ffffffaa');ac_R(bx-2,by-1,5,1,'#ffffff66');if(Math.floor(fxT*8)&1){ac_R(bx-4,by-3,1,1,'#dfeeff');ac_R(bx+4,by-2,1,1,'#dfeeff')}}
   else ac_R(bx-2,by+1,5,1,'#ffffff55');
   ac_R(bx-2,by-3,5,bite?3:5,ac_O);ac_R(bx-1,by-2,3,bite?1:2,'#d9533b');if(!bite)ac_R(bx-1,by,3,1,'#f7efdc');ac_R(bx,by-4,1,1,ac_O);
- }else{const hit=fxT*1.5%1>.6,ang=base+d*(hit?.35:-1.35),c=Math.cos(ang),s=Math.sin(ang),qx=-s*d,qy=c*d,hx=px+c*11,hy=py+s*11,pick=ac_WK===3; // q: across the handle, the way the blow travels
+ }else{const hit=fxT*1.5%1>.6,ang=base+d*(hit?.35:-1.35),c=Math.cos(ang),s=Math.sin(ang),qx=-s*d,qy=c*d,hx=px+c*11,hy=py+s*11,pick=ac_WK!==2,n=ac_WK===5?2:5; // 5: a hammer, a short straight head // q: across the handle, the way the blow travels
   for(let r=2;r<=11;r++)ac_R(Math.round(px+c*r)-1,Math.round(py+s*r)-1,3,3,ac_O);
-  if(pick)for(let k=-5;k<=5;k++)ac_R(Math.round(hx+qx*k+c*(k*k>9?-1:0))-1,Math.round(hy+qy*k+s*(k*k>9?-1:0))-1,3,3,ac_O);else for(let k=1;k<=5;k++)ac_R(Math.round(hx+qx*k)-2,Math.round(hy+qy*k)-2,5,5,ac_O);
+  if(pick)for(let k=-n;k<=n;k++)ac_R(Math.round(hx+qx*k+c*(k*k>9?-1:0))-1,Math.round(hy+qy*k+s*(k*k>9?-1:0))-1,3,3,ac_O);else for(let k=1;k<=5;k++)ac_R(Math.round(hx+qx*k)-2,Math.round(hy+qy*k)-2,5,5,ac_O);
   for(let r=2;r<=11;r++)ac_R(Math.round(px+c*r),Math.round(py+s*r),1,1,r&1?'#8a5a2b':'#a8743c');
-  if(pick)for(let k=-5;k<=5;k++)ac_R(Math.round(hx+qx*k+c*(k*k>9?-1:0)),Math.round(hy+qy*k+s*(k*k>9?-1:0)),1,1,k*k>9?'#eef1f8':'#aeb8d3');
+  if(pick)for(let k=-n;k<=n;k++)ac_R(Math.round(hx+qx*k+c*(k*k>9?-1:0)),Math.round(hy+qy*k+s*(k*k>9?-1:0)),1,1,k*k>9?'#eef1f8':n<5?'#7f8bad':'#aeb8d3');
   else for(let k=1;k<=5;k++)ac_R(Math.round(hx+qx*k)-1,Math.round(hy+qy*k)-1,3,3,k>3?'#eef1f8':k>1?'#aeb8d3':'#7f8bad'); // the axe head: dark at the eye, bright at the edge
   if(hit&&pick&&fxT*1.5%1<.75){ac_R(Math.round(hx+qx*6),Math.round(hy+qy*6)-1,1,3,'#ffd97a');ac_R(Math.round(hx+qx*6)-1,Math.round(hy+qy*6),3,1,'#ffd97a')}
  }

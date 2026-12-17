@@ -255,7 +255,7 @@ const HOME={x:(CX0+67.5)*T,y:(CY0+63)*T};
 const WELL={x:(CX0+70)*T+8,y:(CY0+64)*T+6}; // standing just south of the village well, facing it: the way down, and where the Undercroft lets you out
 let uc=null,actMons=mons;
 const ucAt=(x,y)=>uc&&x>=0&&y>=0&&x<uc.w&&y<uc.h?uc.g[y*uc.w+x]:1;
-const S={x:HOME.x,y:HOME.y,face:'down',inv:Object.fromEntries(Object.keys(ITEMS).map(k=>[k,0])),book:{},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',v:4};
+const S={x:HOME.x,y:HOME.y,face:'down',inv:Object.fromEntries(Object.keys(ITEMS).map(k=>[k,0])),book:{},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',mount:null,v:4};
 // v0.14 fields: horse, ride, home, tools, oilT (seconds of lantern oil left), track (the job the quest arrow follows)
 // v0.13 fields: disc, met, side, sideK, beacons (see the v0.13 section below)
 // v0.12 field: ucOpen = the Undercroft chests opened, as 'floor:x,y' (the 200 latest)
@@ -315,9 +315,10 @@ function applyState(s){
  S.gk=n(s.gk);S.gkBase=n(s.gkBase);S.boss={};for(const k in BOSS)if(s.boss&&s.boss[k])S.boss[k]=1;
  S.hp=Math.min(maxHp(),Math.max(1,Math.floor(n(s.hp,maxHp()))));
  S.earned=n(s.earned);S.fished=n(s.fished);S.fishBase=n(s.fishBase);
+ S.mount=mountOf(s.mount); // v0.16 Make: the trophy fish over the hearth
  S.book=bookOf(s.book);if(!isObj(s.book)&&S.fished>=1)S.book.fish=[Math.min(1e6,Math.floor(S.fished)),0]; // v0.16: the Fish Book; an older save has none, so its catches so far go in as plain fish, unmeasured
 }
-const snapshot=()=>({x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,book:Object.fromEntries(Object.entries(S.book).map(([k,e])=>[k,[...e]])),hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
+const snapshot=()=>({mount:S.mount&&[...S.mount],x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,book:Object.fromEntries(Object.entries(S.book).map(([k,e])=>[k,[...e]])),hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
 const hzOf=()=>S.horse?(S.ride?128:0)+S.horse.coat+S.horse.mane*6+S.horse.barding*24:-1;
 let dirty=false,writing=false,saveTimer=0,walkSave=0,savedT=0,saveErr=0,retryAt=0;
 function saveSoon(){if(tooNew)return;dirty=true;if(!ready)return;try{localStorage.setItem(LS(me||'local'),JSON.stringify(snapshot()))}catch(e){}if(!NET.db)try{localStorage.setItem(LS('plots'),JSON.stringify(plots))}catch(e){}}
@@ -384,7 +385,7 @@ function levelUp(ks,a){const nm=ks.map(k=>SKILL[k].n).join(', ').replace(/, ([^,
 function gainCombat(n){const up={};for(const k of ['att','str','def']){const a=gain(k,n,1);if(a)(up[a]=up[a]||[]).push(k)}for(const a in up)levelUp(up[a],+a)}
 // stages 0-10 keep their v0.5 tasks; 11-13 are the Night Shift epilogue (13 with S.captain set ends chapter 1); 14-18 are chapter 2, 19 is its end
 // skill perks: Woodcutting and Mining 10/20 -> 25 %/50 % double drop; a fish heals 8 + half the Fishing level
-const perk=k=>{const L=skLvl(k);let p=0;for(const [l,c] of SKILL[k].dbl||[])if(L>=l)p=c;return p},fishHeal=()=>8+Math.floor(skLvl('fish')/2),fishN=()=>FOODS.reduce((n,k)=>n+S.inv[k],0); // fishN: every fish in the bag, whatever its kind
+const perk=k=>{const L=skLvl(k);let p=0;for(const [l,c] of SKILL[k].dbl||[])if(L>=l)p=c;return p},fishHeal=()=>8+Math.floor(skLvl('fish')/2),fishN=()=>FOODS.reduce((n,k)=>n+S.inv[k],0),foodN=()=>EATS.reduce((n,k)=>n+S.inv[k],0); // fishN: every fish in the bag, whatever its kind
 // what a skill gives right now, for the Skills panel
 const skNow=k=>k==='att'||k==='str'?`Sword damage +${Math.floor((skLvl('att')+skLvl('str'))/4)} (Attack and Strength together)`:k==='def'?`+${(skLvl('def')-1)*2} health`:k==='fish'?`A fish heals ${fishHeal()} health`:perk(k)?`${perk(k)*100}% chance of a double drop`:'';
 // v0.15: the Skills panel, drawn from the skill table: only skills that do something, grouped, each with level, XP, what is left and what comes next
@@ -478,7 +479,7 @@ function hud(){
  $('inv').innerHTML=`<span>Gold<b>${S.gold}</b></span>`+Object.keys(ITEMS).filter(k=>S.inv[k]&&(k==='fish'||ITEMS[k].kind!=='food')).map(k=>`<span>${ITEMS[k].n}<b>${k==='fish'?fishN():S.inv[k]}</b></span>`).join('')+(S.inv.fish||!fishN()?'':`<span>Fish<b>${fishN()}</b></span>`)+(S.oil?`<span>Lantern Oil<b>${S.oil}</b></span>`:'');
  badgeHud();$('oilb').hidden=!S.oil;$('ride').hidden=$('rideb').hidden=!S.horse;$('rideb').textContent=keyTxt(S.ride?'Get down (H)':'Ride (H)');$('ride').lastChild.textContent=S.ride?'Down':'Ride';$('sendh').hidden=!(S.horse&&S.horse.bags);
  $('skills').innerHTML=skillsHtml()+
-  `<div class="sk"><span>Tools</span><span></span><small>${Object.entries(TOOLS).map(([k,o])=>`<canvas class="tool" width="16" height="16" data-tool="${k}" aria-hidden="true"></canvas>${o.n} ${S.tools[k]}`).join(' · ')}. Brenna and the Cinder Forge sell better ones.</small></div>`;
+  `<div class="sk"><span>Tools</span><span></span><small>${Object.entries(TOOLS).map(([k,o])=>`<canvas class="tool" width="16" height="16" data-tool="${k}" aria-hidden="true"></canvas>${o.n} ${S.tools[k]}`).join(' · ')}. Brenna and the Cinder Forge sell better ones, or forge your own.</small></div>`;
  $('skills').querySelectorAll('[data-tool]').forEach(c=>{ctx=c.getContext('2d');try{toolIcon(c.dataset.tool,S.tools[c.dataset.tool],0,0)}finally{ctx=mainCtx}});
  hpHud();$('gear').textContent=(S.captain?'Watch Captain · ':'')+`Sword level ${S.gear.sword} · Armor level ${S.gear.armor}`+(S.trinket?` · ${TRINK[S.trinket].n}`:'')+(S.deep?` · deepest floor ${S.deep}`:'')+(S.oilOn?' · lantern oil burning':'');
  $('qt2').textContent=$('qt').textContent;$('qn2').textContent=$('qn').textContent;$('gpill').textContent=S.gold.toLocaleString('en')+' gold';$('poil').textContent=S.oil?`Oil ${S.oil}`:'';
@@ -491,7 +492,7 @@ function hud(){
 }
 
 function hpHud(){const m=maxHp(),h=Math.max(0,Math.ceil(S.hp));$('hpb').style.width=$('phb').style.width=Math.max(0,S.hp/m*100)+'%';$('hpt').textContent=`Health ${h} / ${m}`;$('pht').textContent=`HP ${h}/${m}`;
- $('eatq').hidden=!(fishN()>0&&S.hp<m);$('eatn').textContent=fishN()} // v0.12: the phone's one-tap Eat shows only when a fish would help
+ $('eatq').hidden=!(foodN()>0&&S.hp<m);$('eatn').textContent=foodN()} // v0.12: the phone's one-tap Eat shows only when a fish would help
 
 // ---------- audio ----------
 let ac;function beep(f,d,type='square'){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
@@ -726,7 +727,9 @@ function beaconTick(){const dark=isDark();for(const m of mons)if(m.nr>=0)m.hide=
 const dNpc=(x,y,f,k,st,t)=>typeof npcKind==='function'?npcKind(x,y,f,k,st,t):dVil(x-6,y-15,f,st,hash(k)%4,t); // the villager sprite until actors.js has npcKind
 const PTOP={58:12,59:28,60:17,63:23,64:24}; // px a place's art reaches above its footprint (places_art.js), so its label clears it
 const hexRgb={};const rgbOf=c=>hexRgb[c]||(hexRgb[c]=/^#[0-9a-f]{6}/i.test(c)?hex3(c).join(','):'255,190,110');
+const VFIRE={x:CX0+73,y:CY0+60},FIRES=[VFIRE,...PLACED.filter(e=>e.v===51&&e.kind==='extra')]; // v0.16 Make: where you can cook: the village fire by Brenna's stall and every outpost campfire
 function worldObjs(objs,labels,lampL,smoke,bangs,camX,camY,t,night){const dark=isDark();
+ {const X=VFIRE.x*T,Y=VFIRE.y*T,L=night>.02&&placeLight(51,{});objs.push([Y+placeH(51),()=>placeObj(51,X,Y,t,{night,reg:'village'})]);if(L)lampL.push([X+L.dx,Y+L.dy,L.r,1,rgbOf(L.c)])}
  for(const e of PLACED){const X=e.x*T,Y=e.y*T;if(X>camX+VW+16||X+e.w*T<camX-16||Y>camY+VH+80||Y+e.h*T<camY-16)continue;
   let s;if(e.kind==='poi'){const p=POIS[e.i],f=!!hexGet(S.disc,e.i);if(p.night&&!dark)continue;s={lit:f,open:f,done:f,night,reg:RK[regId(e.x,e.y)]};if(f)labels.push([X+e.w*8,Y-(e.v>=70?70:(PTOP[e.v]||0)+10),p.name,'#efe6cc'])}
   else s={lit:e.kind==='beacon'&&!!(S.beacons>>e.i&1),open:false,done:false,night,reg:RK[regId(e.x,e.y)]};
@@ -740,8 +743,35 @@ function worldObjs(objs,labels,lampL,smoke,bangs,camX,camY,t,night){const dark=i
 const gearCost=(k,n)=>({iron:(k==='sword'?3:4)*n,gold:(k==='sword'?20:25)*n,gem:Math.max(0,n-5)}); // levels 6-8 also cost 1-3 gems
 const canForge=(k,n,f=1)=>{const c=gearCost(k,n);return n<=8&&S.inv.iron>=c.iron&&S.gold>=Math.round(c.gold*f)&&S.inv.gem>=c.gem};
 // forge rows for Brenna (f 1) and the outpost smiths (f .9: 10% off the gold)
-const forgeHtml=f=>['sword','armor'].map(k=>{const n=S.gear[k]+1,nm=k==='sword'?'Sword':'Armor';if(n>8)return `<div class="row"><span>${nm} level 8 · I can forge no better</span></div>`;const c=gearCost(k,n),ok=canForge(k,n,f);return `<div class="row"><span>${nm} level ${n} · ${c.iron} iron ore${c.gem?`, ${c.gem} gem${c.gem>1?'s':''}`:''} and ${Math.round(c.gold*f)} gold · ${k==='sword'?'+2 damage':'+8 health'}</span><button data-g="${k}" ${ok?'':'disabled'}>Forge</button></div>`}).join('');
-const forgeBind=(body,f)=>body.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>buyTool(b.dataset.t,f))||body.querySelectorAll('button[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g,n=S.gear[k]+1,c=gearCost(k,n);if(!canForge(k,n,f))return;S.inv.iron-=c.iron;S.gold-=Math.round(c.gold*f);S.inv.gem-=c.gem;S.gear[k]=n;if(k==='armor')S.hp+=8;snd('build',[520,.1],[780,.15,,110]);toast(k==='sword'?'Your sword is sharper':'Your armor is stronger');hud();saveSoon();drawPanel()});
+const forgeHtml=f=>`<div class="row"><span>Your own hammer: smelt bars, then forge gear and tools from them for no gold · Smithing ${skLvl('smith')}</span><button data-mk="1">Smith it yourself</button></div>`+['sword','armor'].map(k=>{const n=S.gear[k]+1,nm=k==='sword'?'Sword':'Armor';if(n>8)return `<div class="row"><span>${nm} level 8 · I can forge no better</span></div>`;const c=gearCost(k,n),ok=canForge(k,n,f);return `<div class="row"><span>${nm} level ${n} · ${c.iron} iron ore${c.gem?`, ${c.gem} gem${c.gem>1?'s':''}`:''} and ${Math.round(c.gold*f)} gold · ${k==='sword'?'+2 damage':'+8 health'}</span><button data-g="${k}" ${ok?'':'disabled'}>Forge</button></div>`}).join('');
+const forgeBind=(body,f)=>body.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>openMake('smith'))||body.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>buyTool(b.dataset.t,f))||body.querySelectorAll('button[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g,n=S.gear[k]+1,c=gearCost(k,n);if(!canForge(k,n,f))return;S.inv.iron-=c.iron;S.gold-=Math.round(c.gold*f);S.inv.gem-=c.gem;S.gear[k]=n;if(k==='armor')S.hp+=8;snd('build',[520,.1],[780,.15,,110]);toast(k==='sword'?'Your sword is sharper':'Your armor is stronger');hud();saveSoon();drawPanel()});
+// ---------- v0.16 Make: one panel for Smithing and Cooking, drawn from the recipe table. `makeAt` is the skill this spot serves (a smith or a fire) ----------
+let makeAt='';
+// why this cannot be made right now ('' when it can); 'next' marks gear and tools that are not the next level (the panel hides those)
+function makeWhy(r){if(r.up&&S[r.up[0]][r.up[1]]!==r.up[2]-1)return 'next';if(skLvl(r.skill)<r.lv)return `Needs ${SKILL[r.skill].n} ${r.lv}`;
+ if(r.kind==='mount'){const b=bestFish(S.book);if(myLevel()<2)return 'Needs a house of your own (it has the hearth)';if(!b)return 'Land and measure a fish first';if(S.mount&&S.mount[1]>=b[1])return 'Your biggest catch already hangs there'}
+ return costOk(r.gold||0,r.in)?'':'You lack the materials'}
+function openMake(at){makeAt=at;openPanel('Make',body=>{const sk=['smith','cook'][panel.tab],here=sk===makeAt,L=skLvl(sk),x=S.xp[sk],pc=L>=MAXLV?100:Math.floor((x-XPT[L])/(XPT[L+1]-XPT[L])*100),b=bestFish(S.book);
+ body.innerHTML=`<div class="tabs">${['smith','cook'].map((k,i)=>`<button aria-pressed="${panel.tab===i}" data-tab="${i}">${SKILL[k].n}</button>`).join('')}</div><div class="sk"><span>${SKILL[sk].n}</span><span>Level <b>${L}</b></span><div class="bar"><i style="width:${pc}%"></i></div></div>`+
+  (here?'':`<p>${sk==='cook'?'Cooking needs a fire: the village fire by the square, an outpost campfire or the hearth of a house.':"Smithing needs a smith's fire: ask Brenna or an outpost smith."}</p>`)+
+  MAKES.filter(r=>r.skill===sk&&makeWhy(r)!=='next').map(r=>{const why=makeWhy(r),bp=Math.round(burnP(r,L)*100),o=ITEMS[r.out];
+   return `<div class="row"><span><b>${rName(r)}</b> · ${(r.gold?[r.gold+' gold']:[]).concat(Object.keys(r.in).map(k=>`${r.in[k]} ${ITEMS[k].n.toLowerCase()} (${S.inv[k]})`)).join(', ')} · ${r.xp} XP`+
+    `${o&&o.of?` · heals ${fishHeal()+o.heal+(ITEMS[o.of].heal||0)}${bp?`, burns ${bp}%`:''}`:''}${r.kind==='mount'&&b?` · ${ITEMS[b[0]].n}, ${b[1]} cm`:''}${why&&why[0]!=='Y'||why[3]==='r'?` · <b>${why}</b>`:''}</span>`+
+    `<button data-m="${r.id}" data-n="1" title="${why}" ${here&&!why?'':'disabled'}>${r.kind==='cook'?'Cook':r.kind==='smelt'?'Smelt':'Make'}</button>${r.out?`<button class="ghost" data-m="${r.id}" data-n="99" ${here&&!why?'':'disabled'}>All</button>`:''}</div>`}).join('')+
+  (sk==='smith'&&S.gear.sword>7&&S.gear.armor>7?'<p>Sword and armor are level 8: there is no better to forge.</p>':'');
+ body.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{panel.tab=+b.dataset.tab;drawPanel()});
+ body.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>make(b.dataset.m,+b.dataset.n))});panel.tab=at==='cook'?1:0;drawPanel()}
+// start n of a recipe at this spot: the knight works r.t seconds for each; the inputs leave the bag when one is done, so a blow that stops you costs nothing
+function make(id,n=1){const r=MAKES.find(r=>r.id===id);if(!r||r.skill!==makeAt||busy||makeWhy(r))return false;closePanel();busy={k:'make',r,n:r.out?Math.max(1,Math.min(99,Math.floor(n)||1)):1,t:r.t,max:r.t};return true}
+function made(b){const r=b.r,L=skLvl(r.skill),d=DIRS[S.face],fx=S.x+d[0]*10,fy=S.y-14;if(makeWhy(r))return;pay(r.gold||0,r.in);
+ if(ksRnd()<burnP(r,L)){float('Burnt!',fx,fy,'#ff9d6b');snd('eat',[180,.15,'sawtooth'])} // a burnt dish is gone, and teaches nothing
+ else{let q=1;if(r.out){q=ksRnd()<perk(r.skill)?2:1;S.inv[r.out]+=q}else if(r.up){S[r.up[0]][r.up[1]]=r.up[2];if(r.up[1]==='armor')S.hp+=8}else S.mount=bestFish(S.book);
+  gain(r.skill,r.xp);float(r.out?`+${q} ${ITEMS[r.out].n.toLowerCase()}`:rName(r),fx,fy,'#ffd97a');snd(r.skill==='cook'?'eat':'build',[520,.1],[780,.15,,110]);if(!r.out)toast(r.kind==='mount'?`${ITEMS[S.mount[0]].n}, ${S.mount[1]} cm, hangs over your hearth.`:`You forged it yourself: ${rName(r)}`)}
+ hud();saveSoon();if(--b.n>0&&!makeWhy(r)){b.t=b.max;busy=b}else if(!dlg&&!panel)openMake(makeAt)}
+// what the work looks like: an anvil with a hot bar in front of the smith, the fish held over the fire by the cook
+function makeArt(x,y,face,r,t){const d=DIRS[face];x=Math.round(x+d[0]*13);y=Math.round(y+d[1]*9);
+ if(r.skill==='smith'){R(x-6,y-5,12,4,'#1a1420');R(x-3,y-2,6,6,'#1a1420');R(x-5,y-4,10,2,'#8f97ab');R(x-2,y-2,4,5,'#5a6074');R(x-4,y+3,8,2,'#1a1420');R(x-3,y-6,6,1,Math.sin(t*9)>0?'#ffd97a':'#ff9d3a')}
+ else if(ITEMS[r.out])fishIcon(x-8,y-12+Math.round(Math.sin(t*4)),ITEMS[ITEMS[r.out].of].c)}
 function talkBrenna(){dismount();
  if(jobTalk('brenna','Brenna the Merchant'))return;
  if(S.stage===23)return say('Brenna the Merchant',['Page 8. The fifth shift. Two hundred years of nights, and not one of them paid.','So I pay them now, in the ledger. Filed, Captain. Chapter closed. Properly, this time.'],()=>{S.stage=24;S.gold+=300;S.inv.gem+=3;float('+300 gold',S.x,S.y-20);float('+3 gems',S.x,S.y-30,'#9dd6ff');gain('craft',40);toast('Chapter 3 complete!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);sys('Brenna files the last page. Chapter 3 complete: 300 gold and 3 gems. The Undercroft goes deeper still.')});
@@ -976,8 +1006,8 @@ function hurt(d,m){
  hpHud();
 }
 function eat(){
- const fk=FOODS.find(k=>S.inv[k]>0);if(eatCd>0)return;if(!fk)return toast('You have no fish');if(S.hp>=maxHp())return toast('You are at full health');
- const h=fishHeal()+(ITEMS[fk].heal||0);eatCd=1;puff(S.x,S.y-12,10,['#7ee08a','#c8f7cf'],{sp:20,life:.7,g:-30});S.inv[fk]--;S.hp=Math.min(maxHp(),S.hp+h);float(`+${h} health`,S.x,S.y-22,'#7ee08a');snd('eat',[500,.1,'sine']);hud();saveSoon();
+ const fk=EATS.find(k=>S.inv[k]>0);if(eatCd>0)return;if(!fk)return toast('You have no fish');if(S.hp>=maxHp())return toast('You are at full health');
+ const f=ITEMS[fk],h=fishHeal()+(f.heal||0)+(f.of&&ITEMS[f.of].heal||0);eatCd=1;puff(S.x,S.y-12,10,['#7ee08a','#c8f7cf'],{sp:20,life:.7,g:-30});S.inv[fk]--;S.hp=Math.min(maxHp(),S.hp+h);float(`+${h} health`,S.x,S.y-22,'#7ee08a');snd('eat',[500,.1,'sine']);hud();saveSoon();
 }
 $('eat').onclick=$('eatq').onclick=eat;
 const mfree=(x,y)=>!tileSolid(Math.floor(x/T),Math.floor(y/T))&&(uc||!SAFEM[Math.floor(y/T)*W+Math.floor(x/T)]); // v0.13: no monster steps into an outpost's safe zone
@@ -1044,7 +1074,7 @@ function coop(){for(const m of CORE){if(m.dead)continue;const n=Object.values(pe
 
 // ---------- interaction ----------
 let busy=null;const regrow=[];
-const workOf=b=>!b?0:b.tx==null?1:b.k==='fish'?4:b.v===1||b.v===11?2:3; // what the hands are doing: 1 building, 2 axe, 3 pick, 4 rod (also sent to the other knights)
+const workOf=b=>!b?0:b.k==='make'?b.r.skill==='smith'?5:1:b.tx==null?1:b.k==='fish'?4:b.v===1||b.v===11?2:3; // what the hands are doing: 1 building, 2 axe, 3 pick, 4 rod, 5 hammer (also sent to the other knights)
 const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 // what E would do right now -> {k,h,...} (h = the hint shown above the knight) or null; mo = a monster in reach, if any
 function probe(mo){
@@ -1055,6 +1085,7 @@ function probe(mo){
  for(const n of NPCS)if(Math.hypot(n.x-S.x,n.y-S.y)<T*1.7)return{k:n.id,h:n.id==='brenna'?'E: Trade':'E: Talk'};
  if(isDark()&&Math.hypot(WICK.x-S.x,WICK.y-S.y)<T*1.7)return{k:'wick',h:'E: Talk'};
  {const w=worldProbe();if(w)return w} // v0.13: outpost folk, travellers, beacons, signposts, places
+ for(const e of FIRES)if(Math.hypot(e.x*T+8-S.x,e.y*T+8-S.y)<T*1.6)return{k:'cook',h:'E: Cook'}; // v0.16 Make: after the folk, so a keeper by the campfire still answers first
  const fx=Math.floor(S.x/T),fy=Math.floor((S.y+3)/T),d=DIRS[S.face];
  for(const [tx,ty] of [[fx+d[0],fy+d[1]],[fx,fy],[fx+1,fy],[fx-1,fy],[fx,fy+1],[fx,fy-1]]){
   const v=get(tx,ty),edge=tx<2||ty<2||tx>W-3||ty>H-3;
@@ -1087,6 +1118,7 @@ function act(){
  else if(k==='well')useWell();else if(k==='up')ucUp();else if(k==='stairs')ucDown();else if(k==='chest')ucChest(tx,ty);else if(k==='lan')ucLantern();
  else if(k==='market')openMarket();else if(k==='plot')usePlot(p.id);else if(k==='lamp')useLamp(p.i);else if(k==='scrap')readScrap(p.i);else if(k==='daily')openDaily();else if(k==='stone')useStone(p.i);else if(k==='water')toast(p.t);
  else if(k==='rosk'||k==='stable')talkRosk();else if(k==='onpc')talkOut(p.i);else if(k==='trav')talkTrav(p.i);else if(k==='beacon')useBeacon(p.i);else if(k==='sign')toast(SIGNS[p.i].t);else if(k==='poi')say(POIS[p.i].name,[POIS[p.i].text||'Nothing more to see. Nice view, though.']);
+ else if(k==='cook'){dismount();openMake('cook')}
  else if(k==='fish'){busy={k:'fish',t:Math.max(.9,2.2-skLvl('fish')*.08)*(1-.2*S.tools.rod),tx,ty,i:p.i};busy.max=busy.t;snd('fish_cast',[260,.1,'sine'])}
 }
 const lowHint={},gives=(kd,plain)=>kd===plain||skLvl(ITEMS[kd].skill)<ITEMS[kd].lv; // v0.16: this tree or rock gives this knight the plain thing
@@ -1112,13 +1144,14 @@ function spotWater(i){const f=FISH[i];if(!f)return['river','meadow'];const r=reg
 const ksRnd=()=>(window.KSRND||Math.random)(); // tests pin the draw
 function finish(b){
  if(b.v){const v=b.v,tr=v===1||v===11,{skill:sk,xp}=ITEMS[b.k],q=ksRnd()<perk(sk)?2:1,ore=!tr&&b.k!=='stone'; // b.v: the tile it came from; skill and XP are in ITEMS; it grows back after 40-70 s
-  set(b.tx,b.ty,tr?8:9);S.inv[b.k]+=q;gain(sk,xp);dailyProg(0,q,b.k);float(`+${q} `+ITEMS[b.k].n.toLowerCase(),b.tx*T+8,b.ty*T);regrow.push({x:b.tx,y:b.ty,v,t:{1:40,11:60,2:50,12:70}[v]});snd(tr?'chop':ore?'mine_ore':'mine',[440,.1]);if(tr)leaves(b.tx*T+8,b.ty*T,9,v===11);
+  set(b.tx,b.ty,tr?8:9);S.inv[b.k]+=q;gain(sk,xp);dailyProg(0,q,tr&&b.k!=='oak'?'wood':b.k);float(`+${q} `+ITEMS[b.k].n.toLowerCase(),b.tx*T+8,b.ty*T);regrow.push({x:b.tx,y:b.ty,v,t:{1:40,11:60,2:50,12:70}[v]});snd(tr?'chop':ore?'mine_ore':'mine',[440,.1]);if(tr)leaves(b.tx*T+8,b.ty*T,9,v===11);
   if(ore&&skLvl('mine')>=GEM_LV&&ksRnd()<.025){S.inv.gem++;float('+1 gem',b.tx*T+8,b.ty*T-10,'#9dd6ff');snd('coin',[990,.12])} // v0.16: Mining 25
   puff(b.tx*T+8,b.ty*T+6,12,tr?['#a8743c','#6b4420','#58a14a']:['#9aa1b4','#7f8598','#c3c9d8'],{sp:45,life:.5,g:120})}
  if(b.k==='fish'){if(FISH[b.i])FISH[b.i].rest=performance.now()+2e4;if(S.stage===15)S.qn++; // v0.16: which fish depends on the water, the shore, your level and the hour
   const [wa,sh]=spotWater(b.i),k=fishPick(wa,sh,skLvl('fish'),isDark(),ksRnd()),cm=fishCm(k,ksRnd()),f=ITEMS[k],e=S.book[k]||(S.book[k]=[0,0]),first=!e[0],best=cm>e[1];
   S.inv[k]++;S.fished++;e[0]++;if(best)e[1]=cm;gain('fish',f.xp);dailyProg(2,1);float(`+1 ${f.n.toLowerCase()} · ${cm} cm`,b.tx*T+8,b.ty*T,'#9dd6ff');puff(b.tx*T+8,b.ty*T+8,12,['#9cc4ee','#ffffff'],{sp:35,life:.5,g:120});snd('fish_catch',[600,.1,'sine']);
   if(first&&k!=='fish'){toast(`New in your Fish Book: ${f.n} (${f.r.toLowerCase()})`);sys(`You landed your first ${f.n.toLowerCase()}, ${cm} cm. It is in the Fish Book now (Your Knight, Fish Book).`)}}
+ if(b.k==='make')return made(b);
  if(b.k==='build'){finishBuild(b);return}
  hud();saveSoon();
 }
@@ -1203,7 +1236,7 @@ function onPeersChange(ch){
   if(!Number.isFinite(pr.x)||!Number.isFinite(pr.y)||pr.in||pr.uc)return;live.add(p.peer); // in a house or down in the Undercroft: not in the overworld
   const id=p.by||(typeof pr.id==='string'?pr.id:null);
   const q=peers[p.peer]||(peers[p.peer]={x:pr.x,y:pr.y,id,color:colorOf(id||p.peer)});
-  q.tx=Math.max(0,Math.min(W*T,pr.x));q.ty=Math.max(0,Math.min(H*T,pr.y));q.f=DIRS[pr.f]?pr.f:'down';q.w=!!pr.w;q.id=id;q.color=colorOf(id||p.peer);q.busy=!!pr.b;q.wk=pr.b===2||pr.b===3||pr.b===4?pr.b:0;q.lk=lkOk(pr.lk)});
+  q.tx=Math.max(0,Math.min(W*T,pr.x));q.ty=Math.max(0,Math.min(H*T,pr.y));q.f=DIRS[pr.f]?pr.f:'down';q.w=!!pr.w;q.id=id;q.color=colorOf(id||p.peer);q.busy=!!pr.b;q.wk=pr.b>=2&&pr.b<=5&&Number.isInteger(pr.b)?pr.b:0;q.lk=lkOk(pr.lk)});
  ch.joined.forEach(p=>{if(!p.sameTab&&!p.isMe&&p.kind==='viewer'&&p.by&&!announced.has(p.by)){announced.add(p.by);resolveNames([p.by]).then(()=>sys(`${nameOf(p.by)} has entered the village.`))}});
  for(const k in peers)if(!live.has(k))delete peers[k];
  resolveNames(Object.values(peers).map(p=>p.id));if(ch.joined.length||ch.left.length)hud();
@@ -1344,7 +1377,7 @@ function frame(ms){
  if(title){titleFrame(ms,dt);sendPresence(ms);requestAnimationFrame(frame);return}
  {const nt=(S.time||.15)+dt/240;if(nt>=1)S.day++;S.time=nt%1} // S.day counts the noons; Raid Night is every third night
  fxT=ms/1000;setWind(fxT,dt);walking=false;
- if(inside){if(!dlg&&!panel&&!typing())moveInside(dt)}
+ if(inside){if(!dlg&&!panel&&!busy&&!typing())moveInside(dt)}
  else if(rollT>0){const sp=190*dt;walking=true;walkT+=dt*2;if(!blocked(S.x+rollDir[0]*sp,S.y))S.x+=rollDir[0]*sp;if(!blocked(S.x,S.y+rollDir[1]*sp))S.y+=rollDir[1]*sp;puff(S.x,S.y+5,1,'#e6d9b8',{sp:8,g:0,life:.3,vy:-6})}
  else if(!dlg&&!panel&&!busy&&!travelFx&&!showMap&&!typing()){
   const dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);
@@ -1364,6 +1397,7 @@ function frame(ms){
  if((qtT-=dt)<=0){qtT=.4;qTarget=questTarget()}
  if(walking&&!inside&&(stepAcc+=dt)>(S.ride?.25:.22)){stepAcc=0;stepFx()}
  if(busy&&busy.tx!=null&&(chipAcc+=dt)>.3){chipAcc=0;const w=workOf(busy);if(w!==4)sfx(w===2?'chop':busy.k==='stone'?'mine':'mine_ore');puff(busy.tx*T+8,busy.ty*T+8,3,w===4?['#9cc4ee']:w===2?['#a8743c','#6b4420']:['#9aa1b4','#c3c9d8'],{sp:30,life:.3,g:100});if(w===2)leaves(busy.tx*T+8,busy.ty*T,1,busy.v===11)}
+ if(busy&&busy.k==='make'&&(chipAcc+=dt)>.45){chipAcc=0;const sm=busy.r.skill==='smith',d=DIRS[S.face];if(sm)sfx('mine');if(!inside)puff(S.x+d[0]*12,S.y+d[1]*9-(sm?2:8),sm?4:2,sm?['#ffd97a','#ff9d3a','#ffffff']:['#cfc8bb','#9a948a'],sm?{sp:45,life:.3,g:140}:{sp:8,life:.9,g:-25})}
  if(uc)ucLook();else{worldTick();critMove(dt)}
  const rg=uc?'undercroft':region(Math.floor(S.x/T),Math.floor(S.y/T));if(rg===curReg)regT=0;else if((regT+=dt)>.7||rg==='village'||curReg==='village'){regT=0;curReg=rg;if(!inside)toast(REG[rg]||'',0)}
  updateMons(dt,-Math.cos(S.time*2*Math.PI)>.35);
@@ -1389,7 +1423,7 @@ function enterHouse(id){
  if(p.level>=2)f.push({k:'fire',x:cx-18,y:oy-26,w:36,h:30,wall:1},{k:'table',x:cx-15,y:oy+Math.round(rh*T/2)-4,w:30,h:18});
  f.push(...in_extra(p.level,ox,oy,rw,rh)); // v0.14: levels 4-5 get stairs or a tower, a bookcase, a desk, an armor stand (interior.js)
  const r=inside={id,lv:p.level,rw,rh,ox,oy,cx,f,x:cx,y:oy+rh*T-6,face:'up',wt:0,walking:false,visit,owner:p.owner,col:visit?colorOf(p.owner):myColor,boss:{},raids:0};
- if(visit&&NET.db)NET.db.doc('players/'+p.owner).get().then(s=>{const d=s.exists?s.data():null;if(inside!==r||!d||typeof d!=='object')return;for(const k in BOSS)if(d.boss&&d.boss[k])r.boss[k]=1;r.raids=Math.min(99,Math.max(0,Math.floor(Number(d.raids))||0))}).catch(()=>{});
+ if(visit&&NET.db)NET.db.doc('players/'+p.owner).get().then(s=>{const d=s.exists?s.data():null;if(inside!==r||!d||typeof d!=='object')return;for(const k in BOSS)if(d.boss&&d.boss[k])r.boss[k]=1;r.raids=Math.min(99,Math.max(0,Math.floor(Number(d.raids))||0));r.mount=mountOf(d.mount)}).catch(()=>{});
  busy=null;clearKeys();toastT=0;toastQ.length=0;$('toast').style.display='none';sys(visit?`You visit ${nameOf(p.owner)}'s home. Look, but do not touch.`:'You entered your home.');if(visit&&S.stage===17){S.qn=1;hud();saveSoon()}snd('door',[392,.08,'sine']);
 }
 function exitHouse(){inside=null;clearKeys();unstuck();snd('door',[330,.08,'sine'])}
@@ -1409,12 +1443,13 @@ function moveInside(dt){
 }
 function nearThing(){const r=inside;let best=null,bd=14;for(const q of r.f){const dx=Math.max(q.x-r.x,0,r.x-(q.x+q.w)),dy=Math.max(q.y-r.y,0,r.y-(q.y+q.h)),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=q}}
  if(!best&&Math.abs(r.x-r.cx)<12&&r.y>r.oy+r.rh*T-14)return {k:'door'};return best}
-const THING={stairs:'The stairs creak up to the loft',tower:'The tower stair winds up into the dark',bookcase:'Old books and older maps',desk:'Ink, a quill and unpaid letters',armor:'Your old plate, polished',bed:'E: Sleep till morning',chest:'E: Open the chest',fire:'The fire crackles',door:'E or walk down: Leave',table:'A sturdy table',barrel:'A barrel',plant:'A plant'};
+const THING={stairs:'The stairs creak up to the loft',tower:'The tower stair winds up into the dark',bookcase:'Old books and older maps',desk:'Ink, a quill and unpaid letters',armor:'Your old plate, polished',bed:'E: Sleep till morning',chest:'E: Open the chest',fire:'E: Cook at the hearth',door:'E or walk down: Leave',table:'A sturdy table',barrel:'A barrel',plant:'A plant'};
 function actInside(){
  const q=nearThing();if(!q)return;
  if(q.k==='door')return exitHouse();
  if(q.k==='bed'){if(inside.visit)return toast(`This is ${nameOf(inside.owner)}'s bed. Sleep in your own.`);S.hp=maxHp();if(S.time>.83)S.day++;S.time=.83;/* morning, after the dawn Shift Hour */hurtT=99;toast('You slept till morning and are fully healed.');sys('You slept in your own bed.');snd('ui_click',[523,.2,'sine']);hud();saveSoon();return}
  if(q.k==='chest')return inside.visit?toast(`${nameOf(inside.owner)}'s chest is locked.`):openChest();
+ if(q.k==='fire')return busy||openMake('cook');
  toast(THING[q.k]);
 }
 function openChest(send){openPanel(send?'Saddlebags: send home':'Your Chest',body=>{
@@ -1435,13 +1470,14 @@ function drawInside(t,dt){
  const bs=r.visit?r.boss:S.boss;in_shelf(r.ox+30,r.oy-22,r.visit?r.raids:S.raids); // the shelf shows up to three raid trophies
  if(r.lv>=3)Object.keys(bs).slice(0,4).forEach((k,i)=>{if(BOSS[k])in_trophy(r.ox+rwp-22-i*20,r.oy-24,BOSS[k].base)});
  const objs=[];
- for(const q of r.f){const fn={bed:in_bed,chest:in_chest,table:in_table,barrel:in_barrel,plant:in_plant,...IN_FN}[q.k];if(q.k==='fire')in_fire(q.x,q.y,t);else objs.push([q.y+q.h,()=>fn(q.x,q.y)])}
+ for(const q of r.f){const fn={bed:in_bed,chest:in_chest,table:in_table,barrel:in_barrel,plant:in_plant,...IN_FN}[q.k];if(q.k==='fire'){in_fire(q.x,q.y,t);const m=r.visit?r.mount:S.mount;if(m){R(q.x+7,q.y-2,22,11,'#1a1420');R(q.x+8,q.y-1,20,9,'#f5b942');R(q.x+9,q.y,18,7,'#6b4420');fishIcon(q.x+10,q.y-1,ITEMS[m[0]].c)}}else objs.push([q.y+q.h,()=>fn(q.x,q.y)])}
  objs.push([r.y+7,()=>drawKnight(r.x,r.y,r.face,r.walking?Math.floor(r.wt*8)%4:0,myColor,0,0,0,S.look?S.look.cape:0,r.walking?0:t/1.6%1,0,S.look)]);
  objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
+ if(busy&&busy.k==='make'){const p=1-busy.t/busy.max;makeArt(r.x,r.y,'up',busy.r,t);R(r.x-9,r.y-31,18,5,'#1a1420');R(r.x-8,r.y-30,16,3,'#3a2a18');R(r.x-8,r.y-30,Math.round(16*p),3,'#f5b942')}
  ctx.setTransform(1,0,0,1,0,0);
 ctx.drawImage(vigC(),0,0);
  ctx.textAlign='center';ctx.font='bold 30px Cinzel,serif';outlined(r.visit?`${nameOf(r.owner)}'s Home · ${LEVELS[r.lv].n}`:`Your Home · ${LEVELS[r.lv].n}`,cv.width/2,36,'#f5b942');
- const q=nearThing();if(q&&!dlg&&!panel){ctx.font='bold 24px "Alegreya Sans",sans-serif';outlined(keyTxt(r.visit&&q.k==='bed'?'Someone else\'s bed':r.visit&&q.k==='chest'?'A locked chest':THING[q.k]),cv.width/2,cv.height-14,'#ffe9a8')}
+ const q=nearThing();if(q&&!dlg&&!panel){ctx.font='bold 24px "Alegreya Sans",sans-serif';outlined(keyTxt(r.visit&&q.k==='bed'?'Someone else\'s bed':r.visit&&q.k==='chest'?'A locked chest':THING[q.k]+(q.k==='fire'&&(r.visit?r.mount:S.mount)?(m=>` · the trophy: ${ITEMS[m[0]].n}, ${m[1]} cm`)(r.visit?r.mount:S.mount):'')),cv.width/2,cv.height-14,'#ffe9a8')}
 }
 
 // ---------- v0.10 chapter 3: the Undercroft (floors from genFloor in world.js; combat, AI, light and particles are the overworld's) ----------
@@ -1837,6 +1873,7 @@ function draw(t,dt){
  fxObjs(objs,t);objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());fxSky(t);
  if(!title&&!uc&&(S.stage===0||S.stage===25||questDone()&&!(S.stage>=26&&S.stage<=27)||S.stage===13&&S.captain)){const b=Math.round(Math.sin(t*5)*2),n=NPCS[0];R(n.x-2,n.y-44+b,4,8,'#1a1420');R(n.x-1,n.y-43+b,2,6,'#f5b942');R(n.x-2,n.y-35+b,4,4,'#1a1420');R(n.x-1,n.y-34+b,2,2,'#f5b942')}
  for(const o of bangs){const b=Math.round(Math.sin(t*5+o.i)*2);R(o.nx-2,o.ny-44+b,4,8,'#1a1420');R(o.nx-1,o.ny-43+b,2,6,'#f5b942');R(o.nx-2,o.ny-35+b,4,4,'#1a1420');R(o.nx-1,o.ny-34+b,2,2,'#f5b942')} // an outpost job not yet taken
+ if(busy&&busy.k==='make')makeArt(S.x,S.y,S.face,busy.r,t);
  if(busy){const p=1-busy.t/busy.max;R(S.x-9,S.y-31,18,5,'#1a1420');R(S.x-8,S.y-30,16,3,'#3a2a18');R(S.x-8,S.y-30,Math.round(16*p),3,'#f5b942');R(S.x-8,S.y-30,Math.round(16*p),1,'#ffd97a')}
  // particles
  if((smokeAcc+=dt)>.28){smokeAcc=0;smoke.forEach(([sx,sy])=>puff(sx,sy,1,['#cfd3dd','#a9adb8','#e6e8ee'],{sp:3,vx:3,vy:-11,g:-3,life:2.2,s:2}))}
@@ -1899,7 +1936,7 @@ matchMedia('(max-width:700px)').addEventListener('change',e=>{PHONE=e.matches;VW
 addEventListener('resize',layout);layout();
 paintWorld();loadLocal();unstuck();hud();requestAnimationFrame(frame);
 connect().catch(()=>offline());
-window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl,FOODS,isItem,fishOk,fishPick,fishCm,bookOf},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
+window.KS={openMake,make,makeWhy,FIRES,get mount(){return S.mount},startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl,FOODS,EATS,MAKES,burnP,bestFish,mountOf,isItem,fishOk,fishPick,fishCm,bookOf},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
  OUTPOSTS_AT:OUT_AT,POIS_AT:POI_AT,PLACED,SIGNS,TRAV,FOOT,SAFEM,placeMiss,SOLID:[...SOLID],get disc(){return S.disc},get side(){return S.side},get beacons(){return S.beacons},get met(){return S.met},
  get travellers(){return travDay()?TRAV.map((r,k)=>({...travPos(k),id:TRAVELLERS[r.i].id})):[]},kill:m=>killMon(m,true),discover,talkOut,useBeacon,data:{OUTPOSTS,POIS,JOBS,TRAVELLERS,CH4},
  get uc(){return uc},STABLE,NEWFP,get horse(){return S.horse},ride:()=>{toggleRide();return S.ride},rideK,buyHorse,upHorse,openStable,talkRosk,get tools(){return S.tools},buyTool,oilDur,get home(){return S.home},setHome,get toasts(){return toasts},get critters(){return crit},PDOC,lkOk,lkLook,lkOf,hurt,get busy(){return busy},homeOf,hzOk,hzHorse,validHome,validHorse,jobTarget,get track(){return S.track},set track(v){S.track=v},toast,openChest,setLook,

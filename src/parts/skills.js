@@ -15,8 +15,8 @@ const SKILL={
  farm:{n:'Farming',g:'Gathering',title:'Master Farmer',d:'Crops, herbs and animals.'},
  mine:{n:'Mining',g:'Gathering',live:1,old:'mine',title:'Master Miner',d:'Stone and ore from the hills.',un:[[1,'Each level mines a little faster'],[25,'A vein of ore now and then hides a gem (1 in 40)']],dbl:[[10,.25],[20,.5]]},
  wood:{n:'Woodcutting',g:'Gathering',live:1,old:'wood',title:'Master Woodcutter',d:'Timber from the forests.',un:[[1,'Each level chops a little faster']],dbl:[[10,.25],[20,.5]]},
- smith:{n:'Smithing',g:'Production',title:'Master Smith',d:'Bars, blades, armour and tools.'},
- cook:{n:'Cooking',g:'Production',title:'Master Cook',d:'Meals that heal and strengthen.'},
+ smith:{n:'Smithing',g:'Production',live:1,title:'Master Smith',d:'Bars, blades, armour and tools.',un:[[1,"Smelt and forge at Brenna's stall or an outpost smith: your own work costs no gold"]],dbl:[[10,.1],[30,.2],[50,.3]]},
+ cook:{n:'Cooking',g:'Production',live:1,title:'Master Cook',d:'Meals that heal far more than raw fish.',un:[[1,'Cook at the village fire, a campfire or the hearth of a house: a cooked fish heals 10 more than raw, the finer kinds more still'],[1,'A dish burns 4 times in 10 at the level it opens, never 10 levels later']],dbl:[[10,.1],[30,.2],[50,.3]]},
  craft:{n:'Crafting',g:'Production',live:1,old:'build',title:'Master Builder',d:'Houses today; furniture and tools to come.'},
  alch:{n:'Alchemy',g:'Production',title:'Master Alchemist',d:'Potions and elixirs.'},
  hunt:{n:'Hunting',g:'Exploration',title:'Master Hunter',d:'Tracking the wildlife.'},
@@ -54,8 +54,13 @@ const ITEMS={
  char:{n:'Frost Char',p:28,kind:'food',skill:'fish',lv:25,xp:75,heal:6,r:'Rare',wt:2,cm:[30,90],c:['#5a8ab0','#dff2ff','#f07a5c'],s:['snow'],at:'the shores of the Frostlands',d:'Cold as the water it came from.'},
  ember:{n:'Ember Carp',p:36,kind:'food',skill:'fish',lv:30,xp:95,heal:8,r:'Rare',wt:2,cm:[30,80],c:['#a83a2a','#f5b942','#ffd97a'],s:['ash','desert'],at:'the shores of the Ashlands and the Desert',d:'Warm to the touch, even now.'},
  moon:{n:'Moon Salmon',p:120,kind:'food',skill:'fish',lv:40,xp:200,heal:12,r:'Legendary',wt:.4,cm:[60,150],c:['#8a7ad0','#f0f0ff','#ffe9a8'],night:1,at:'any water, on the Night Shift only',d:'It rises only while the lamps are lit.'}};
+// v0.16 Make: bars (smelted) and meals (a cooked fish: 'c_' + the fish, heal on top of the raw fish's own). Appended, so the order above never changes.
+Object.assign(ITEMS,{copper_bar:{n:'Copper Bar',p:16,kind:'bar',d:'Soft metal for a first blade.'},iron_bar:{n:'Iron Bar',p:30,kind:'bar',d:'The backbone of the Watch.'},
+ silver_bar:{n:'Silver Bar',p:70,kind:'bar',d:'Bright, and it keeps an edge.'},gold_bar:{n:'Gold Bar',p:115,kind:'bar',d:'For the finest work only.'}});
+for(const k of Object.keys(ITEMS))if(ITEMS[k].kind==='food'){const f=ITEMS[k];ITEMS['c_'+k]={n:'Cooked '+f.n,p:Math.round(f.p*1.25)+1,kind:'meal',of:k,heal:10+2*(f.heal||0),d:'Hot off the fire. Eat one to heal.'}}
 const BASE_ITEMS=8,isItem=k=>typeof k==='string'&&Object.hasOwn(ITEMS,k), // isItem: an id from outside (another player, the market, a save) names a real item
- FOODS=Object.keys(ITEMS).filter(k=>ITEMS[k].kind==='food'),GEM_LV=25;
+ FOODS=Object.keys(ITEMS).filter(k=>ITEMS[k].kind==='food'),GEM_LV=25,
+ EATS=[...FOODS.map(k=>'c_'+k),...FOODS]; // what Eat reaches for, in order: meals first, the plainest first
 // the fish a spot can give: water = the spot's own region (sea, lake, swamp, anything else is a river), shore = the land beside it
 const fishOk=(k,water,shore,lvl,dark)=>{const f=ITEMS[k];return f.skill==='fish'&&f.lv<=lvl&&(!f.w||f.w.includes(water))&&(!f.s||f.s.includes(shore))&&(!f.night||dark)};
 // r 0..1 picks one of them by weight; size 0..1 becomes its length in cm (small ones are common: size squared)
@@ -71,8 +76,28 @@ const RECIPES=[
  {id:'hall',kind:'house',n:'Hall',skill:'craft',lv:9,xp:350,in:{wood:30,oak:20,stone:40,iron:16},gold:400}, // v0.14: two storeys and a balcony
  {id:'great_manor',kind:'house',n:'Great Manor',skill:'craft',lv:12,xp:600,in:{wood:50,oak:40,stone:80,iron:30},gold:1000}]; // a tower and a banner
 const HOUSE=RECIPES.filter(r=>r.kind==='house'),LEVELS=[null,...HOUSE.map(r=>({...r.in,gold:r.gold,n:r.n}))];
+// v0.16 Make: Smithing and Cooking. out: the item made; up: [what, which, level] for gear and tools (the same levels Brenna sells: forged equals bought);
+// t: seconds of work. Smelting takes ore and fuel, forging takes bars (and handles of the better woods); your own work costs no gold.
+const GEAR_LV=[1,3,5,8,10,13,16,20],GEAR_IN=[{copper_bar:2},{copper_bar:4},{iron_bar:3},{iron_bar:4},{iron_bar:6},{iron_bar:5,silver_bar:2},{iron_bar:6,silver_bar:4},{iron_bar:8,gold_bar:3,gem:1}],
+ TOOL_LV=[2,8,16],TOOL_IN={axe:[{copper_bar:2,wood:2},{iron_bar:3,pine:3},{iron_bar:5,silver_bar:2,palm:2}],pick:[{copper_bar:2,wood:2},{iron_bar:3,pine:3},{iron_bar:5,silver_bar:2,palm:2}],
+  rod:[{copper_bar:1,wood:6},{iron_bar:1,willow:5},{silver_bar:1,willow:8,palm:3}],lantern:[{copper_bar:3},{iron_bar:3,copper_bar:2},{silver_bar:3,iron_bar:3}]},TOOL_N={axe:'Axe',pick:'Pick',rod:'Fishing rod',lantern:'Lantern'};
+RECIPES.push({id:'copper_bar',kind:'smelt',out:'copper_bar',skill:'smith',lv:1,xp:12,t:1.2,in:{copper:2,wood:2}},
+ {id:'charcoal',kind:'smelt',n:'Charcoal (coal from pine)',out:'coal',skill:'smith',lv:5,xp:8,t:1.2,in:{pine:3}},
+ {id:'iron_bar',kind:'smelt',out:'iron_bar',skill:'smith',lv:5,xp:25,t:1.2,in:{iron:2,coal:1}},
+ {id:'silver_bar',kind:'smelt',out:'silver_bar',skill:'smith',lv:12,xp:50,t:1.2,in:{silver:2,coal:1}},
+ {id:'gold_bar',kind:'smelt',out:'gold_bar',skill:'smith',lv:20,xp:80,t:1.2,in:{gold_ore:2,coal:2}});
+for(let n=1;n<=8;n++)for(const k of ['sword','armor'])RECIPES.push({id:k+n,kind:'forge',n:(k==='sword'?'Sword':'Armor')+' level '+n,up:['gear',k,n],skill:'smith',lv:GEAR_LV[n-1],xp:(k==='sword'?40:60)*n,t:2,
+ in:Object.fromEntries(Object.entries(GEAR_IN[n-1]).map(([i,q])=>[i,k==='sword'||i==='gem'?q:Math.ceil(q*1.5)]))});
+for(const k in TOOL_IN)TOOL_IN[k].forEach((c,i)=>RECIPES.push({id:k+(i+1),kind:'forge',n:TOOL_N[k]+' level '+(i+1),up:['tools',k,i+1],skill:'smith',lv:TOOL_LV[i],xp:60*(i+1),t:2,in:c}));
+// the gold sink: your biggest catch on a gilded plaque over the hearth (S.mount). It can be made again when you land a bigger one.
+RECIPES.push({id:'mount',kind:'mount',n:'Trophy fish over your hearth',skill:'smith',lv:20,xp:300,t:2,in:{gold_bar:2,silver_bar:2,palm:4,willow:4},gold:1500});
+for(const k of FOODS)RECIPES.push({id:'c_'+k,kind:'cook',out:'c_'+k,skill:'cook',lv:ITEMS[k].lv,xp:ITEMS[k].xp,t:1.2,in:{[k]:1}});
+const MAKES=RECIPES.filter(r=>r.kind!=='house'),rName=r=>r.n||ITEMS[r.out].n,burnP=(r,L)=>r.kind==='cook'?Math.min(.4,Math.max(0,.4-(L-r.lv)*.04)):0;
+// the biggest fish in a Fish Book [kind, cm] (null: none measured yet), and a mount from a save or another knight: a real fish at a length that fish can have
+const bestFish=b=>{let o=null;for(const k of FOODS)if(b[k]&&b[k][1]>(o?o[1]:0))o=[k,b[k][1]];return o},
+ mountOf=m=>Array.isArray(m)&&FOODS.includes(m[0])&&Number.isInteger(m[1])&&m[1]>=ITEMS[m[0]].cm[0]&&m[1]<=ITEMS[m[0]].cm[1]?[m[0],m[1]]:null;
 // everything a skill unlocks, by level: its own lines, the items and recipes it gates and its double drops
-const unlocksOf=k=>[...(SKILL[k].un||[]),...Object.values(ITEMS).filter(i=>i.skill===k&&i.lv>1).map(i=>[i.lv,i.at?`${i.n}: ${i.at}`:i.n]),...RECIPES.filter(r=>r.skill===k&&r.lv>1).map(r=>[r.lv,'Build a '+r.n.toLowerCase()]),
+const unlocksOf=k=>[...(SKILL[k].un||[]),...Object.values(ITEMS).filter(i=>i.skill===k&&i.lv>1).map(i=>[i.lv,i.at?`${i.n}: ${i.at}`:i.n]),...RECIPES.filter(r=>r.skill===k&&(r.lv>1||r.kind!=='house')).map(r=>[r.lv,r.kind==='house'?'Build a '+r.n.toLowerCase():(r.kind==='cook'?'':r.kind==='smelt'?'Smelt: ':'Forge: ')+rName(r)]),
  ...(SKILL[k].dbl||[]).map(([l,c])=>[l,c*100+'% chance of a double drop'])].sort((a,b)=>a[0]-b[0]);
 // ---- saves. The save keeps `xp` as every version before v0.15 wrote it (5 skills on the old curve), so an older page still open reads the right
 // levels, and adds `sk`: the 16 skills on the new curve. A save without `sk` is an old one and converts by LEVEL: the same level and the same share
