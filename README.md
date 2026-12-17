@@ -10,7 +10,17 @@ Open `index.html` in a browser. Arrow keys or WASD to walk, E to use, Q to roll,
 
 Multiplayer (chat, other knights, shared Raid Night) works when the game runs as a Claude artifact, and on the website once Firebase is set up (see `SETUP-FIREBASE.md`): sign in with Google to save your knight in the cloud and see other knights. Played offline, you play alone and your progress saves in the browser.
 
-## What is in it (v0.13)
+## Install it as an app
+
+The website can be installed, so Knight Shift gets its own icon and opens full screen without the browser bars. It is the same game and the same save.
+
+- **Android (Chrome):** open the website and tap **Install the game** on the sign-in or title screen, or the browser menu and then "Install app" / "Add to Home screen".
+- **Desktop Chrome or Edge:** click **Install the game**, or the install icon at the right end of the address bar.
+- **iPhone or iPad (Safari):** tap the Share button, then **Add to Home Screen**.
+
+The installed game always asks the server for the newest version first; when one arrives while you play, it says so and offers **Reload**. Without a connection it still opens, and **Play offline** plays the knight saved on that device, never the one in the cloud. The pieces: `manifest.webmanifest`, `sw.js`, `web/pwa.js`, `icons/` (drawn from the game's knight by `python3 tools/make_icons.py`) and the head tags `build.py` adds.
+
+## What is in it (v0.16)
 
 - A 1600×1200-tile world in 14 regions, with day and night, weather and the Shift Hour at dusk
 - Four chapters of story: the Night Shift, Raid Night with the Hush Wyrm, the Undercroft under the village well, and The Long Watch

@@ -1,7 +1,9 @@
 """Website build test: web/net-firebase.js on a fake Firebase (tests/fake/*.js served at the gstatic URLs), no real project needed.
 python3 tests/web_test.py [SRC_DIR]   SRC_DIR holds src.html and parts/ (default: src/). It builds into a temp folder.
-The fake keeps Firestore docs and the Realtime Database tree here in Python and mirrors firestore.rules and database.rules.json."""
-import json, os, re, subprocess, sys, tempfile, time
+The fake keeps Firestore docs and the Realtime Database tree here in Python and mirrors firestore.rules and database.rules.json.
+The app (PWA) checks at the end serve the build from a real local http server under /game/, with sw.js, the manifest and the icons.
+KS_SHOTS=folder saves screenshots of the install button, the iPhone hint and the new-version notice there."""
+import functools, http.server, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -154,7 +156,8 @@ PHONE = dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=T
 
 
 def open_page(br, who='', name='', cfg=CFG_ON, phone=False, local=None):
-    ctx = br.new_context(**(PHONE if phone else dict(viewport={'width': 1200, 'height': 820})))
+    # no service worker on the made-up https://ks.test: these pages test the shim, the app checks at the end have their own server
+    ctx = br.new_context(service_workers='block', **(PHONE if phone else dict(viewport={'width': 1200, 'height': 820})))
     ctx.expose_binding('__fb', B)
     if who:
         ctx.add_init_script(f'window.__FAKE_GOOGLE={json.dumps({"uid": who, "displayName": name})};')
@@ -170,6 +173,8 @@ def open_page(br, who='', name='', cfg=CFG_ON, phone=False, local=None):
                 return r.fulfill(body=HTML, headers={'content-type': 'text/html'})
             if path == 'firebase-config.js':
                 return r.fulfill(body=cfg, headers={'content-type': 'text/javascript'})
+            if path == 'manifest.webmanifest' or path.startswith('icons/') and os.path.isfile(os.path.join(ROOT, path)):
+                return r.fulfill(path=os.path.join(ROOT, path))
             return r.fulfill(status=404, body='')
         m = re.match(r'https://www\.gstatic\.com/firebasejs/[\d.]+/firebase-(\w+)\.js$', u)
         if m and m.group(1) in FAKE:
@@ -388,6 +393,199 @@ with sync_playwright() as p:
     check(e.evaluate('!window.KS'), 'Sign out returns to the sign-in screen')
     e.context.close()
     a.context.close()
+
+    # ================= the installable app (PWA) =================
+    print('-- app: manifest, icons and head tags')
+    man = json.load(open(os.path.join(ROOT, 'manifest.webmanifest'), encoding='utf-8'))
+    check(man.get('name') == 'Knight Shift' and man.get('short_name') and man.get('description'), 'manifest is valid JSON with name, short_name and description')
+    check(man.get('start_url') == './' and man.get('scope') == './', 'start_url and scope are relative (./), so they follow the /game/ path')
+    check(man.get('display') == 'fullscreen' and man.get('display_override') == ['fullscreen', 'standalone'] and man.get('orientation') == 'any', 'display fullscreen, then standalone; any orientation')
+    hexc = lambda c: bool(re.fullmatch(r'#[0-9a-f]{6}', c or ''))
+    check(hexc(man.get('theme_color')) and hexc(man.get('background_color')) and f'<meta name="theme-color" content="{man["theme_color"]}">' in HTML, 'theme and background colours, the same theme colour in the page')
+
+    def png_size(rel):  # the width and height in a PNG header, None when the file is missing or no PNG
+        try:
+            b = open(os.path.join(ROOT, rel), 'rb').read(24)
+            return struct.unpack('>II', b[16:24]) if b[:8] == b'\x89PNG\r\n\x1a\n' else None
+        except OSError:
+            return None
+    icons = {(i.get('sizes'), i.get('purpose')): i.get('src') for i in man.get('icons', [])}
+    check({('192x192', 'any'), ('512x512', 'any'), ('512x512', 'maskable')} <= set(icons), 'icons: 192, 512 and a maskable 512')
+    bad = [src for (sz, _), src in icons.items() if png_size(src) != tuple(int(n) for n in sz.split('x'))]
+    check(not bad, 'every manifest icon is a PNG of the stated size' + (f': {bad}' if bad else ''))
+    check(png_size('icons/apple-touch-icon.png') == (180, 180) and png_size('icons/favicon.png') == (32, 32), 'apple-touch-icon 180 and favicon 32 exist')
+    head = HTML.split('</head>')[0]
+    need = ['<link rel="manifest" href="manifest.webmanifest">', 'name="apple-mobile-web-app-capable" content="yes"', 'name="apple-mobile-web-app-status-bar-style"',
+            'rel="apple-touch-icon" href="icons/apple-touch-icon.png"', 'rel="icon" type="image/png" href="icons/favicon.png"', 'viewport-fit=cover', 'env(safe-area-inset-top)']
+    check(all(t in head for t in need), 'head: manifest, iPhone tags, icons, viewport-fit=cover and safe-area padding' + ''.join(f' (missing {t})' for t in need if t not in head))
+    plain = os.path.join(os.path.dirname(OUT), 'plain.html')
+    subprocess.run([sys.executable, os.path.join(ROOT, 'build.py'), '--plain', SRC, plain], check=True, stdout=subprocess.DEVNULL)
+    check(not re.search('manifest|serviceWorker|ks-build', open(plain, encoding='utf-8').read()), 'the --plain build (the artifact) has none of it')
+
+    # a real server: SITE/game/ holds what GitHub Pages serves under /game/
+    SITE = tempfile.mkdtemp()
+    GAME = os.path.join(SITE, 'game')
+    os.makedirs(GAME)
+    for f in ('sw.js', 'manifest.webmanifest'):
+        shutil.copy(os.path.join(ROOT, f), GAME)
+    shutil.copytree(os.path.join(ROOT, 'icons'), os.path.join(GAME, 'icons'))
+    open(os.path.join(GAME, 'firebase-config.js'), 'w').write(CFG_ON)
+    INDEX = os.path.join(GAME, 'index.html')
+    open(INDEX, 'w', encoding='utf-8').write(HTML)
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+    def serve(port=0):
+        s = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Quiet, directory=SITE))
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        return s
+    srv = serve()
+    PORT = srv.server_address[1]
+    URL = f'http://127.0.0.1:{PORT}/game/'
+    CLOUD = {'up': True, 'asked': 0}  # the fake Firebase downloads; not up = as without a connection
+
+    def app_page(who='', name='', standalone=False, **look):
+        ctx = br.new_context(**(look or dict(viewport={'width': 1200, 'height': 820})))
+        ctx.expose_binding('__fb', B)
+        if who:
+            ctx.add_init_script(f'window.__FAKE_GOOGLE={json.dumps({"uid": who, "displayName": name})};')
+
+        def route(r):  # only what leaves the site comes here: the local server answers the rest itself
+            u = r.request.url
+            m = re.match(r'https://www\.gstatic\.com/firebasejs/[\d.]+/firebase-(\w+)\.js$', u)
+            if m and m.group(1) in FAKE:
+                CLOUD['asked'] += 1
+                if CLOUD['up']:
+                    return r.fulfill(body=FAKE[m.group(1)], headers={'content-type': 'text/javascript', 'access-control-allow-origin': '*'})
+            elif 'fonts.googleapis.com' in u:
+                return r.fulfill(body='', headers={'content-type': 'text/css'})
+            r.abort()
+        ctx.route(re.compile(r'^https://'), route)
+        if standalone:  # as inside the installed app. This Chromium cannot emulate display-mode, so matchMedia answers for it
+            ctx.add_init_script('{const m=window.matchMedia.bind(window);window.matchMedia=q=>/display-mode:\\s*standalone/.test(q)?{matches:true,media:q,addEventListener(){},removeEventListener(){}}:m(q)}')
+        pg = ctx.new_page()
+        pg.on('pageerror', lambda e: ERRS.append(f'app {who}: {e}'))
+        pg.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and ERRS.append(f'app {who} console: {m.text}'))  # failed loads are the point of the offline checks
+        return pg
+
+    def shot(pg, name):
+        if os.environ.get('KS_SHOTS'):
+            pg.wait_for_timeout(400)
+            pg.screenshot(path=os.path.join(os.environ['KS_SHOTS'], name + '.png'))
+    BUILD = 'document.querySelector("meta[name=ks-build]").content'
+    CACHED = 'caches.keys().then(async ks=>{const u=[];for(const k of ks)for(const r of await(await caches.open(k)).keys())u.push(r.url);return u})'
+
+    print(f'-- app: the service worker under {URL}')
+    FS['players/uP'] = {'v': 4, 'gold': 777, 'stage': 2, 'savedAt': 1}
+    pw = app_page('uP', 'Petra Holm')
+    pw.goto(URL + '#play')
+    check(pw.evaluate('navigator.serviceWorker.ready.then(r=>r.scope)') == URL, 'sw.js registers with the scope /game/')
+    check(wait(pw, 'navigator.serviceWorker.controller'), 'the worker takes over the open page')
+    check(wait(pw, 'u=>caches.match(u).then(r=>!!r)', URL), 'the page is kept for offline use')
+    cdp = pw.context.new_cdp_session(pw)  # Chromium's own install check (what Lighthouse's installable audit asks); no Lighthouse here
+    am, ie = cdp.send('Page.getAppManifest'), cdp.send('Page.getInstallabilityErrors')
+    check(am.get('url') == URL + 'manifest.webmanifest' and not am.get('errors') and not ie.get('installabilityErrors'),
+          f"Chromium finds the manifest with no errors and the app installable: {am.get('errors')} {ie.get('installabilityErrors')}")
+    check(sign_in(pw) and pw.evaluate('KS.S.gold') == 777, 'Google sign-in (popup) still works with the worker in place; the cloud save loads')
+    pw.evaluate('KS.S.gold=800')
+    pw.evaluate(SAVE_NOW)
+    check(until(pw, lambda: FS['players/uP'].get('gold') == 800), 'the knight saves to the cloud: 800 gold')
+
+    print('-- app: network first, and a notice instead of a silent swap')
+    b1 = pw.evaluate(BUILD)
+    open(INDEX, 'w', encoding='utf-8').write(HTML.replace(f'content="{b1}"', 'content="feedfacecafe"').replace('</head>', '<meta name="ks-test" content="v2"></head>'))
+    os.utime(INDEX, (time.time() + 10, time.time() + 10))  # If-Modified-Since counts whole seconds
+    check(pw.evaluate('document.getElementById("ks-new").hidden'), 'no notice while the page is the latest')
+    pw.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+    check(wait(pw, '!document.getElementById("ks-new").hidden') and 'A new version of Knight Shift is ready.' in pw.inner_text('#ks-new')
+          and pw.evaluate('document.getElementById("ks-new").getAttribute("role")') == 'status', 'a new build on the server: "A new version of Knight Shift is ready." (role=status)')
+    check(pw.evaluate(BUILD) == b1 and pw.evaluate('KS.S.gold') == 800, 'the open game is not swapped: same build, still playing')
+    shot(pw, 'new-version-notice')
+    pw.focus('#ks-rl')
+    with pw.expect_navigation():
+        pw.keyboard.press('Enter')
+    check(pw.evaluate(BUILD) == 'feedfacecafe' and pw.evaluate('!!document.querySelector("meta[name=ks-test]")'), 'Reload (by keyboard) gets the changed index.html from the server, not an old copy')
+    check(wait(pw, 'window.KS&&KS.NET.loaded', ms_=30000) and pw.evaluate('KS.S.gold') == 800, 'and the knight is back with 800 gold')
+
+    print('-- app: without a connection (server stopped, Firebase out of reach)')
+    srv.shutdown()
+    srv.server_close()
+    CLOUD['up'] = False
+    asked = CLOUD['asked']
+    pw.reload()
+    check(pw.evaluate(BUILD) == 'feedfacecafe', 'the page opens from the kept copy, the latest one')
+    check(wait(pw, 'document.getElementById("ks-n").textContent.includes("You can play offline")') and pw.evaluate('!window.KS'), 'the gate says the cloud cannot be reached and offers Play offline')
+    check(CLOUD['asked'] > asked, 'the Firebase files were asked from the network again: the worker keeps and answers none of them')
+    pw.click('#ks-o')
+    check(wait(pw, 'window.KS&&KS.S') and pw.evaluate('typeof window.claude==="undefined"&&KS.NET.db===null'), 'Play offline starts the game in its local mode')
+    pw.evaluate('KS.S.gold=5')
+    pw.evaluate(SAVE_NOW)
+    pw.wait_for_timeout(1500)
+    slots = pw.evaluate('["local","uP"].map(k=>(JSON.parse(localStorage.getItem("knightshift-v2-"+k))||{}).gold)')
+    check(slots == [5, 800] and FS['players/uP']['gold'] == 800, f'offline play saves to the local knight only; the signed-in knight on this device and in the cloud keep 800: {slots}')
+
+    print('-- app: the connection returns')
+    srv = serve(PORT)
+    CLOUD['up'] = True
+    pw.reload()
+    check(wait(pw, 'window.KS&&KS.NET.loaded', ms_=30000) and pw.evaluate('KS.S.gold') == 800, 'signed in again by itself with the cloud knight: 800 gold, not the offline 5')
+    pw.evaluate(SAVE_NOW)
+    pw.wait_for_timeout(1500)
+    check(FS['players/uP']['gold'] == 800, 'and the cloud save is not written over')
+    kept = pw.evaluate(CACHED)
+    check(kept and all(u.startswith(URL) for u in kept) and pw.evaluate('caches.keys()') == ['knight-shift-v1'], f'one versioned cache, {len(kept)} files, all the game\'s own (no Firebase, Google or fonts)')
+    pw.evaluate('caches.open("knight-shift-v0").then(()=>caches.open("other-site-v1"))')  # an older cache of ours, and one of another site on the same address
+    open(os.path.join(GAME, 'sw.js'), 'w').write(open(os.path.join(ROOT, 'sw.js')).read().replace("'knight-shift-v1'", "'knight-shift-v2'"))
+    pw.evaluate('navigator.serviceWorker.ready.then(r=>r.update())')
+    check(wait(pw, 'caches.keys().then(k=>k.sort().join()==="knight-shift-v2,other-site-v1")'), 'a worker with a new cache name deletes the older knight-shift caches and leaves other sites\' caches alone')
+    pw.context.close()
+
+    print('-- app: the install button')
+    ev = 'window.dispatchEvent(Object.assign(new Event("beforeinstallprompt",{cancelable:true}),{prompt(){window.__asked=(window.__asked||0)+1;return Promise.resolve()}}))'
+    shown = '!!document.getElementById("ks-inst")&&!document.getElementById("ks-inst").hidden'
+    for nm, look in (('desktop', {}), ('phone', dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True,
+                     user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'))):
+        q = app_page(**look)
+        q.goto(URL)
+        q.wait_for_selector('#ks-g', state='visible')
+        check(not q.evaluate(shown), f'{nm}: no install button before the browser offers an install')
+        q.evaluate(ev)
+        check(q.evaluate(shown) and q.evaluate('document.querySelector("#ks-auth .card #ks-ib").textContent') == 'Install the game', f'{nm}: beforeinstallprompt shows "Install the game" on the sign-in card')
+        shot(q, f'install-signin-{nm}')
+        q.focus('#ks-ib')
+        q.keyboard.press('Enter')
+        check(q.evaluate('window.__asked') == 1 and not q.evaluate(shown), f'{nm}: Enter on it opens the browser\'s install prompt once and the button goes')
+        q.evaluate(ev)
+        q.click('#ks-o')
+        check(wait(q, 'window.KS&&KS.title') and q.evaluate(shown) and q.evaluate('document.getElementById("ks-inst").parentNode===document.body'), f'{nm}: on the title screen the button stands at the foot of the page')
+        shot(q, f'install-title-{nm}')
+        q.evaluate('KS.startGame()')
+        check(wait(q, '!KS.title') and not q.evaluate(shown), f'{nm}: it goes when the game starts')
+        q.context.close()
+    q = app_page(standalone=True)
+    q.goto(URL)
+    q.wait_for_selector('#ks-g', state='visible')
+    q.evaluate(ev)
+    check(q.evaluate('matchMedia("(display-mode:standalone)").matches') and not q.evaluate(shown), 'inside the installed app (display-mode standalone): no install button')
+    q.context.close()
+
+    print('-- app: the iPhone hint')
+    q = app_page(**PHONE)
+    q.goto(URL)
+    q.wait_for_selector('#ks-g', state='visible')
+    check(q.evaluate(shown) and 'tap Share, then "Add to Home Screen"' in q.inner_text('#ks-auth .card #ks-inst') and not q.evaluate('!!document.getElementById("ks-ib")'), 'an iPhone gets the hint: tap Share, then "Add to Home Screen" (no install button)')
+    shot(q, 'ios-hint')
+    q.focus('#ks-hx')
+    q.keyboard.press('Enter')
+    check(not q.evaluate(shown), '"Got it" (by keyboard) sends the hint away')
+    q.reload()
+    q.wait_for_selector('#ks-g', state='visible')
+    check(not q.evaluate(shown), 'and it stays away after a reload')
+    q.context.close()
+    srv.shutdown()
+    srv.server_close()
 
     check(not ERRS, 'no page errors' + ('' if not ERRS else ': ' + ' | '.join(ERRS[:8])))
     br.close()
