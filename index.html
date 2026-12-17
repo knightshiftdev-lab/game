@@ -36,7 +36,7 @@ aside{flex:1 1 270px;display:flex;flex-direction:column;gap:10px}
 #badges{display:flex;gap:8px;margin:0 0 8px}#badges canvas{width:32px;height:32px;image-rendering:pixelated}#badges canvas.off{filter:grayscale(1) brightness(.45);opacity:.6}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .inv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;font-size:14px}.inv b{font-size:17px;display:block}
-.sk{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;margin-bottom:5px}.sk small{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+.sk{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;margin-bottom:5px}.sk small{grid-column:1/-1;color:var(--dim);font-size:12.5px}.sk b{color:var(--gold)}.skg{grid-column:1/-1;margin:8px 0 4px;font:700 12px Cinzel,serif;letter-spacing:1px;text-transform:uppercase;color:var(--gold)}.skt{margin:0 0 2px;font-size:13.5px}
 .bar{grid-column:1/-1;height:6px;background:var(--well);border:1px solid #120c06;border-radius:2px}.bar i{display:block;height:100%;background:var(--gold);border-radius:1px}
 #who{margin:0;padding:0;list-style:none;font-size:14px}#who li{display:flex;align-items:center;gap:6px}#who span{width:10px;height:10px;border-radius:2px;flex:none}
 .hint{color:var(--dim);font-size:13px;margin:0}
@@ -176,7 +176,7 @@ body.fs{background:#0d0a07}body.ov{overflow:hidden}
 .ph [data-sheet].on{left:0;right:0;bottom:64px;max-height:calc(100% - 150px);border-radius:12px 12px 0 0}.ph #chat.on #log{height:38vh}
 .ph .vol input{height:44px}
 </style>
-<header><h1>KNIGHT <b>SHIFT</b></h1><p>Version 0.14 · Light the lamps. Hold the night.</p><span id="net" class="acct"><i></i><span id="nett">Connecting …</span></span><button id="fsb" class="ghost" aria-pressed="false">Full screen (U)</button></header>
+<header><h1>KNIGHT <b>SHIFT</b></h1><p>Version 0.15 · Light the lamps. Hold the night.</p><span id="net" class="acct"><i></i><span id="nett">Connecting …</span></span><button id="fsb" class="ghost" aria-pressed="false">Full screen (U)</button></header>
 <main>
 <div id="left">
 <div id="stage">
@@ -216,11 +216,66 @@ const keyTxt=s=>TOUCH||document.body.classList.contains('touch')?String(s).repla
 let ctx=cv.getContext('2d');const mainCtx=ctx; // ctx is swapped for a moment to draw sprites into the small HUD canvases
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ITEMS={wood:{n:'Wood',p:2},oak:{n:'Oak',p:6},stone:{n:'Stone',p:2},iron:{n:'Iron Ore',p:8},fish:{n:'Fish',p:3},pelt:{n:'Hide',p:5},bone:{n:'Bone',p:4},gem:{n:'Gem',p:40}};
-const SKILLS=[['combat','Combat'],['wood','Woodcutting'],['mine','Mining'],['fish','Fishing'],['build','Building']];
-const LEVELS=[null,{wood:5,stone:3,gold:0,n:'Hut'},{wood:15,stone:10,iron:3,gold:40,n:'House'},{oak:10,stone:20,iron:8,gold:150,n:'Manor'},{wood:30,oak:20,stone:40,iron:16,gold:400,n:'Hall'},{wood:50,oak:40,stone:80,iron:30,gold:1000,n:'Great Manor'}]; // v0.14: 4 two storeys and a balcony, 5 a tower and a banner
+// ---------- v0.15 Foundations: the skill, item and recipe tables. Data first; the game reads levels, gates, perks and costs from here ----------
+// XPT[L]: the XP where level L starts (level 1 = 0, the top is 99). Up to level 40 it is the pre-v0.15 curve, 12·(L-1)², so nobody's pace changes;
+// from 40 on each level costs 2^(1/7) times the one before, as in RuneScape (level 99 is about 7 million XP; the old curve had it at 115,248).
+const MAXLV=99,XP_MAX=1e9,MILES=[5,10,20,30,50,75,99],XPT=[0,0];
+for(let l=1;l<MAXLV;l++)XPT.push(XPT[l]+Math.round(12*(2*l-1)*Math.max(1,2**((l-40)/7))));
+const lvlOf=xp=>{let L=1;while(L<MAXLV&&xp>=XPT[L+1])L++;return L};
+// a skill: n name, g group, live 1 once it does something in the game (only those show in the Skills panel), old: the pre-v0.15 save key it converts
+// from, title: the name a level-99 knight earns, d: one line for the panel, un: [level, what it gives] beyond the item and recipe gates below,
+// dbl: [level, chance] of a double drop when gathering. The order is the panel's order.
+const SKILL={
+ att:{n:'Attack',g:'Combat',live:1,old:'combat',title:'Blade Master',d:'Sword mastery. Rises with every monster you fell.',un:[[1,'Sword damage: +1 for every 4 levels of Attack and Strength together']]},
+ str:{n:'Strength',g:'Combat',live:1,old:'combat',title:'Giant of the Watch',d:'The weight behind the blade.',un:[[1,'Sword damage: +1 for every 4 levels of Attack and Strength together']]},
+ def:{n:'Defence',g:'Combat',live:1,old:'combat',title:'Shield of the Realm',d:'How much you can take.',un:[[1,'+2 health for every level']]},
+ fish:{n:'Fishing',g:'Gathering',live:1,old:'fish',title:'Master Angler',d:'Rivers, lakes and the sea.',un:[[1,'A fish heals 8 health, +1 for every 2 levels'],[1,'Each level lands the catch a little faster']]},
+ farm:{n:'Farming',g:'Gathering',title:'Master Farmer',d:'Crops, herbs and animals.'},
+ mine:{n:'Mining',g:'Gathering',live:1,old:'mine',title:'Master Miner',d:'Stone and ore from the hills.',un:[[1,'Each level mines a little faster']],dbl:[[10,.25],[20,.5]]},
+ wood:{n:'Woodcutting',g:'Gathering',live:1,old:'wood',title:'Master Woodcutter',d:'Timber from the forests.',un:[[1,'Each level chops a little faster']],dbl:[[10,.25],[20,.5]]},
+ smith:{n:'Smithing',g:'Production',title:'Master Smith',d:'Bars, blades, armour and tools.'},
+ cook:{n:'Cooking',g:'Production',title:'Master Cook',d:'Meals that heal and strengthen.'},
+ craft:{n:'Crafting',g:'Production',live:1,old:'build',title:'Master Builder',d:'Houses today; furniture and tools to come.'},
+ alch:{n:'Alchemy',g:'Production',title:'Master Alchemist',d:'Potions and elixirs.'},
+ hunt:{n:'Hunting',g:'Exploration',title:'Master Hunter',d:'Tracking the wildlife.'},
+ arch:{n:'Archaeology',g:'Exploration',title:'Master Archaeologist',d:'Ruins, relics and lost lore.'},
+ surv:{n:'Survival',g:'Exploration',title:'Master Survivor',d:'Fire, shelter and hard country.'},
+ expl:{n:'Exploration',g:'Exploration',title:'Master Explorer',d:'Finding what nobody has found.'},
+ magic:{n:'Magic',g:'Exploration',title:'Archmage',d:'Fire, Ice, Light and Dark.'}};
+// an item: n name, p Brenna's price, kind, d one line; gathered ones add skill, lv (the level its source needs) and xp for each one gathered
+const ITEMS={
+ wood:{n:'Wood',p:2,kind:'raw',skill:'wood',lv:1,xp:8,d:'Plain timber from any tree.'},
+ oak:{n:'Oak',p:6,kind:'raw',skill:'wood',lv:5,xp:20,d:'Hard timber from the old oaks.'},
+ stone:{n:'Stone',p:2,kind:'raw',skill:'mine',lv:1,xp:10,d:'Cut from any rock.'},
+ iron:{n:'Iron Ore',p:8,kind:'raw',skill:'mine',lv:5,xp:22,d:'Dark ore from the mountains.'},
+ fish:{n:'Fish',p:3,kind:'food',skill:'fish',lv:1,xp:12,d:'Eat one to heal.'},
+ pelt:{n:'Hide',p:5,kind:'raw',d:'Taken from beasts.'},
+ bone:{n:'Bone',p:4,kind:'raw',d:'Taken from the restless dead.'},
+ gem:{n:'Gem',p:40,kind:'rare',d:'Rare, and wanted by every smith.'}};
+// a recipe: what goes in (items and gold), the skill and level it needs, the XP it pays. kind 'house': the five house levels, in order.
+const RECIPES=[
+ {id:'hut',kind:'house',n:'Hut',skill:'craft',lv:0,xp:40,in:{wood:5,stone:3},gold:0},
+ {id:'house',kind:'house',n:'House',skill:'craft',lv:3,xp:90,in:{wood:15,stone:10,iron:3},gold:40},
+ {id:'manor',kind:'house',n:'Manor',skill:'craft',lv:6,xp:200,in:{oak:10,stone:20,iron:8},gold:150},
+ {id:'hall',kind:'house',n:'Hall',skill:'craft',lv:9,xp:350,in:{wood:30,oak:20,stone:40,iron:16},gold:400}, // v0.14: two storeys and a balcony
+ {id:'great_manor',kind:'house',n:'Great Manor',skill:'craft',lv:12,xp:600,in:{wood:50,oak:40,stone:80,iron:30},gold:1000}]; // a tower and a banner
+const HOUSE=RECIPES.filter(r=>r.kind==='house'),LEVELS=[null,...HOUSE.map(r=>({...r.in,gold:r.gold,n:r.n}))];
+// everything a skill unlocks, by level: its own lines, the items and recipes it gates and its double drops
+const unlocksOf=k=>[...(SKILL[k].un||[]),...Object.values(ITEMS).filter(i=>i.skill===k&&i.lv>1).map(i=>[i.lv,i.n]),...RECIPES.filter(r=>r.skill===k&&r.lv>1).map(r=>[r.lv,'Build a '+r.n.toLowerCase()]),
+ ...(SKILL[k].dbl||[]).map(([l,c])=>[l,c*100+'% chance of a double drop'])].sort((a,b)=>a[0]-b[0]);
+// ---- saves. The save keeps `xp` as every version before v0.15 wrote it (5 skills on the old curve), so an older page still open reads the right
+// levels, and adds `sk`: the 16 skills on the new curve. A save without `sk` is an old one and converts by LEVEL: the same level and the same share
+// of the way to the next one, and Attack, Strength and Defence each start at the old Combat level. ----
+const oldLvl=x=>Math.floor(Math.sqrt(x/12))+1,xpNum=v=>Number.isFinite(v)?Math.min(XP_MAX,Math.max(0,v)):0;
+function oldToNew(x){if(x<XPT[40])return x;const L=oldLvl(x);if(L>=MAXLV)return XPT[MAXLV];const a=12*(L-1)**2,b=12*L*L;return XPT[L]+(x-a)/(b-a)*(XPT[L+1]-XPT[L])}
+function newToOld(x){if(x<XPT[40])return x;const L=lvlOf(x),a=12*(L-1)**2;return L>=MAXLV?a:a+(x-XPT[L])/(XPT[L+1]-XPT[L])*(12*L*L-a)}
+function skillsOf(s){const o=s&&typeof s.xp==='object'&&s.xp||{},q=s&&typeof s.sk==='object'&&s.sk&&!Array.isArray(s.sk)?s.sk:null,X={};
+ for(const k in SKILL)X[k]=q?xpNum(q[k]):SKILL[k].old?oldToNew(xpNum(o[SKILL[k].old])):0;return X}
+function legacyXp(X){const o={};for(const k in SKILL){const f=SKILL[k].old;if(f)o[f]=Math.max(o[f]||0,newToOld(X[k]))}return o}
+const combatLvl=X=>Math.floor((lvlOf(X.att)+lvlOf(X.str)+lvlOf(X.def))/3); // the one number on the knight's card
+
 const COLORS=['#2b4c8c','#8c2b3a','#2b8c5a','#7a2b8c','#a0702b','#2b7f8c','#5a5f73','#b0447a'];
-const lvl=xp=>Math.floor(Math.sqrt(xp/12))+1;
+const skLvl=k=>lvlOf(S.xp[k]); // v0.15: every formula reads a skill's level through the table (parts/skills.js)
 // v0.10: three trinkets (bits of S.trinkets, one worn: S.trinket) and the knight's look (S.look: cape colour and helmet crest, or null)
 const TRINK={shard:{n:'Lantern Shard',b:1,e:'+15% light and +5% damage at night (and the Undercroft is always night)',w:'Lantern 15, floor 5 of the Undercroft'},page:{n:'Ledger Page',b:2,e:'+10% experience',w:'the Ledger Keeper, floor 5'},buckle:{n:"Warden's Buckle",b:4,e:'-10% damage taken',w:'the Sergeant of the Fifth, floor 10'}};
 const CAPES=[['#2d5f9a','Watch blue'],['#9c2b2b','Crimson'],['#2f6b3a','Forest'],['#5e3a8c','Royal purple'],['#b8862b','Ochre'],['#2a2630','Night black']],CRESTS=['none','plume','crest','lantern'];
@@ -932,7 +987,7 @@ const HOME={x:(CX0+67.5)*T,y:(CY0+63)*T};
 const WELL={x:(CX0+70)*T+8,y:(CY0+64)*T+6}; // standing just south of the village well, facing it: the way down, and where the Undercroft lets you out
 let uc=null,actMons=mons;
 const ucAt=(x,y)=>uc&&x>=0&&y>=0&&x<uc.w&&y<uc.h?uc.g[y*uc.w+x]:1;
-const S={x:HOME.x,y:HOME.y,face:'down',inv:{wood:0,oak:0,stone:0,iron:0,fish:0,pelt:0,bone:0,gem:0},gold:0,xp:{combat:0,wood:0,mine:0,fish:0,build:0},stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',v:4};
+const S={x:HOME.x,y:HOME.y,face:'down',inv:{wood:0,oak:0,stone:0,iron:0,fish:0,pelt:0,bone:0,gem:0},gold:0,xp:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),stage:0,earned:0,fished:0,fishBase:0,hp:20,gear:{sword:0,armor:0},gk:0,gkBase:0,boss:{},chest:{gold:0,inv:{}},lamps:0,lampDone:0,oil:0,oilOn:0,scraps:0,captain:0,daily:null,streak:0,streakD:'',sack:null,stones:1,raids:0,day:0,qn:0,deep:0,ucq:0,trinkets:0,trinket:'',look:null,ucOpen:[],disc:'',met:'',side:{},sideK:{},beacons:0,horse:null,ride:0,home:null,tools:{axe:0,pick:0,rod:0,lantern:0},oilT:0,track:'',v:4};
 // v0.14 fields: horse, ride, home, tools, oilT (seconds of lantern oil left), track (the job the quest arrow follows)
 // v0.13 fields: disc, met, side, sideK, beacons (see the v0.13 section below)
 // v0.12 field: ucOpen = the Undercroft chests opened, as 'floor:x,y' (the 200 latest)
@@ -947,7 +1002,7 @@ const isDark=()=>{const t=S.time||.15;return t>.25-SHW&&t<.75}; // the Night Shi
 const winOn=i=>{const t=(S.time||.15)-(i*7%15)/15*SHW*1.6;return t>.25-SHW*.8&&t<.75-SHW*.8}; // house windows come on one by one through the Shift Hour
 let wasShift=false;
 let qTarget=null,qtT=0,nearMon=null,bossSay=null,badgeFx=null;
-const maxHp=()=>20+(lvl(S.xp.combat)-1)*2+S.gear.armor*8;
+const maxHp=()=>20+(skLvl('def')-1)*2+S.gear.armor*8;
 let me=null,myColor=COLORS[0];
 const plots={};          // id -> {owner,level}
 let listings=[];         // market docs {id,seller,item,qty,price,buyer,paid}
@@ -956,8 +1011,14 @@ const LS=k=>'knightshift-v2-'+k;
 // v0.15: every save read (db, this device, an import) passes okSave and then applyState, which cleans each field. savedAt (ms) says which copy is
 // newer; a save from before v0.15 has none and counts as 0. ready: a save is loaded, so the local copy may be written (never the blank knight).
 const okSave=s=>isObj(s)&&[2,3,4].includes(s.v),savedAtOf=s=>Number.isFinite(s&&s.savedAt)?s.savedAt:0;
-let ready=false,hadSave=false;
-function readLocal(){try{const s=JSON.parse(localStorage.getItem(LS(me||'local')));return okSave(s)?s:null}catch(e){return null}}
+// v0.15 Foundations: a save whose version this page does not know yet was written by a newer Knight Shift. It is never loaded and never written
+// over: once one is met (tooNew), nothing is saved from this page, on this device or in the db, and the knight is asked to reload.
+const newerSave=s=>isObj(s)&&Number.isFinite(s.v)&&s.v>4;
+let ready=false,hadSave=false,tooNew=false;
+function newerNote(){if(tooNew)return;tooNew=true;sys('This save was made by a newer Knight Shift. Reload the page to play it. Nothing was overwritten.');
+ setTimeout(()=>openPanel('A newer save',body=>{if(panel.drawn)return;panel.drawn=1;body.innerHTML='<p>Your knight was saved by a newer version of Knight Shift than this page. Reload the page to get the new version.</p><p>Until then nothing you do here is saved, so your knight is safe.</p><div class="btns"><button id="nvr">Reload the page</button><button id="nvc" class="ghost">Look around without saving</button></div>';
+  body.querySelector('#nvr').onclick=()=>location.reload();body.querySelector('#nvc').onclick=closePanel}),0)}
+function readLocal(){try{const s=JSON.parse(localStorage.getItem(LS(me||'local')));if(newerSave(s))newerNote();return okSave(s)?s:null}catch(e){return null}}
 function loadLocal(){const s=readLocal();if(s){applyState(s);hadSave=true}
  if(!NET.db){try{const p=JSON.parse(localStorage.getItem(LS('plots')));if(p)Object.assign(plots,p)}catch(e){}}
  ready=true}
@@ -966,7 +1027,7 @@ function applyState(s){
  const sx=s.v===4?0:s.v===3?CX0:CX0+46,sy=s.v===4?0:s.v===3?CY0:CY0+39;S.x=n(s.x,S.x)+sx*T;S.y=n(s.y,S.y)+sy*T;
  S.chest={gold:Math.max(0,Math.floor(n(s.chest&&s.chest.gold))),inv:{}};for(const k in ITEMS){const q=Math.max(0,Math.floor(n(s.chest&&s.chest.inv&&s.chest.inv[k])));if(q)S.chest.inv[k]=q}S.face=['up','down','left','right'].includes(s.face)?s.face:'down';
  for(const k in S.inv)S.inv[k]=Math.max(0,Math.floor(n(s.inv&&s.inv[k])));
- for(const k in S.xp)S.xp[k]=Math.max(0,n(s.xp&&s.xp[k]));
+ Object.assign(S.xp,skillsOf(s)); // v0.15: 16 skills; an older save converts by level
  S.gold=Math.max(0,Math.floor(n(s.gold)));S.stage=Math.min(29,Math.max(0,Math.floor(n(s.stage))));
  S.gear.sword=Math.min(8,Math.max(0,Math.floor(n(s.gear&&s.gear.sword))));S.gear.armor=Math.min(8,Math.max(0,Math.floor(n(s.gear&&s.gear.armor))));
  // v0.6 fields; a save from before v0.6 has none of them and gets the defaults
@@ -987,13 +1048,13 @@ function applyState(s){
  S.hp=Math.min(maxHp(),Math.max(1,Math.floor(n(s.hp,maxHp()))));
  S.earned=n(s.earned);S.fished=n(s.fished);S.fishBase=n(s.fishBase);
 }
-const snapshot=()=>({x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
+const snapshot=()=>({x:Math.round(uc?WELL.x:S.x),y:Math.round(uc?WELL.y:S.y),face:S.face,inv:{...S.inv},gold:S.gold,xp:legacyXp(S.xp),sk:{...S.xp},stage:S.stage,earned:S.earned,fished:S.fished,fishBase:S.fishBase,hp:Math.round(S.hp),gear:{...S.gear},gk:S.gk,gkBase:S.gkBase,boss:{...S.boss},chest:{gold:S.chest.gold,inv:{...S.chest.inv}},lamps:S.lamps,lampDone:S.lampDone,oil:S.oil,oilOn:S.oilOn,scraps:S.scraps,captain:S.captain,daily:S.daily?{d:S.daily.d,p:[...S.daily.p],c:[...S.daily.c],g:S.daily.g}:null,time:Math.round((S.time||.15)*1e4)/1e4,streak:S.streak,streakD:S.streakD,sack:S.sack?{x:Math.round(S.sack.x),y:Math.round(S.sack.y),at:S.sack.at,inv:{...S.sack.inv}}:null,stones:S.stones,raids:S.raids,day:S.day,qn:S.qn,deep:S.deep,ucq:S.ucq,trinkets:S.trinkets,trinket:S.trinket,look:S.look?{...S.look}:null,ucOpen:[...S.ucOpen],disc:S.disc,met:S.met,side:{...S.side},sideK:{...S.sideK},beacons:S.beacons,horse:S.horse?{...S.horse}:null,ride:S.ride,home:S.home?{...S.home}:null,tools:{...S.tools},oilT:Math.round(S.oilT),track:S.track,hz:hzOf(),v:4,at:Date.now(),savedAt:Date.now()});
 const hzOf=()=>S.horse?(S.ride?128:0)+S.horse.coat+S.horse.mane*6+S.horse.barding*24:-1;
 let dirty=false,writing=false,saveTimer=0,walkSave=0,savedT=0,saveErr=0,retryAt=0;
-function saveSoon(){dirty=true;if(!ready)return;try{localStorage.setItem(LS(me||'local'),JSON.stringify(snapshot()))}catch(e){}if(!NET.db)try{localStorage.setItem(LS('plots'),JSON.stringify(plots))}catch(e){}}
+function saveSoon(){if(tooNew)return;dirty=true;if(!ready)return;try{localStorage.setItem(LS(me||'local'),JSON.stringify(snapshot()))}catch(e){}if(!NET.db)try{localStorage.setItem(LS('plots'),JSON.stringify(plots))}catch(e){}}
 // force: Save now and leaving the page skip the backoff wait. A failed write retries after 6, 12, 24 … s (at most a minute).
 async function flush(force){
- if(!dirty||writing||!NET.db||!NET.loaded||!me||NET.readonly||!force&&Date.now()<retryAt)return;
+ if(tooNew||!dirty||writing||!NET.db||!NET.loaded||!me||NET.readonly||!force&&Date.now()<retryAt)return;
  writing=true;dirty=false;acct();
  try{await NET.db.doc('players/'+me).set(snapshot());savedT=Date.now();saveErr=0}
  catch(e){dirty=true;if(e&&e.code==='invalid_argument'&&!NET.readonly){NET.readonly=true;sys('You can watch, but not save. Ask the owner to grant you Contributor access.')}else{saveErr++;retryAt=Date.now()+Math.min(6e4,3e3*2**saveErr)}}
@@ -1006,9 +1067,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});a
 const ago=t=>{const s=(Date.now()-t)/1000;return s<60?'just now':s<3600?`${s/60|0} min ago`:`${s/3600|0} h ago`};
 function acct(){
  const st=NET.readonly?'Watching (no save)':writing?'Saving…':saveErr?'Not saved: retrying':savedT?'Saved ✓ '+ago(savedT):'Saved ✓',
-  t=!ready?'Connecting …':!me?'Playing offline: saved on this device':`Signed in as ${names[me]||'…'} · `+(NET.db?st:'saved on this device');
+  t=!ready?'Connecting …':tooNew?'Newer save: reload the page to play':!me?'Playing offline: saved on this device':`Signed in as ${names[me]||'…'} · `+(NET.db?st:'saved on this device');
  document.querySelectorAll('.acct').forEach(e=>{e.firstChild.style.background=me?myColor:'#777';if(e.lastChild.textContent!==t)e.lastChild.textContent=t})}
-const sumOf=s=>{const n=v=>Math.max(0,Math.floor(Number(v))||0),st=n(s.stage);return `${s.captain?'Watch Captain':'Combat '+lvl(n(s.xp&&s.xp.combat))} · chapter ${st<14?1:st<20?2:st<25?3:4} · ${n(s.gold).toLocaleString('en')} gold`};
+const sumOf=s=>{const n=v=>Math.max(0,Math.floor(Number(v))||0),st=n(s.stage);return `${s.captain?'Watch Captain':'Combat '+combatLvl(s===S?S.xp:skillsOf(s))} · chapter ${st<14?1:st<20?2:st<25?3:4} · ${n(s.gold).toLocaleString('en')} gold`};
 
 // ---------- helpers ----------
 const plotAt=(tx,ty)=>pidAt[ty]&&pidAt[ty][tx]?pidAt[ty][tx]:null;
@@ -1046,11 +1107,24 @@ async function resolveNames(ids){
  ids.forEach(i=>pending.delete(i));hud();
 }
 const nameOf=id=>id===me?(names[id]||'You'):(names[id]||'Knight');
-function gain(k,n){const b=lvl(S.xp[k]);S.xp[k]+=S.trinket==='page'?n*1.1:n;const a=lvl(S.xp[k]);if(a>b){puff(S.x,S.y-10,26,['#f5b942','#ffd97a','#ffffff'],{sp:60,life:.9,g:-20});const nm=SKILLS.find(s=>s[0]===k)[1];toast(`${nm} is now level ${a}!`);sys(`You reached ${nm} level ${a}.`);snd('level_up',[880,.15],[1320,.2,,150])}}
+// gain: XP into one skill; returns the new level when it rose. quiet: the caller announces it (gainCombat, so three skills make one toast)
+function gain(k,n,quiet){const b=skLvl(k);S.xp[k]=Math.min(XP_MAX,S.xp[k]+(S.trinket==='page'?n*1.1:n));const a=skLvl(k);if(a>b&&!quiet)levelUp([k],a);return a>b?a:0}
+function levelUp(ks,a){const nm=ks.map(k=>SKILL[k].n).join(', ').replace(/, ([^,]*)$/,' and $1'),ms=MILES.includes(a);puff(S.x,S.y-10,ms?44:26,['#f5b942','#ffd97a','#ffffff'],{sp:60,life:.9,g:-20});
+ toast(`${nm} ${ks.length>1?'are':'is'} now level ${a}!`);sys(`You reached ${nm} level ${a}.`+(ms?a===MAXLV?` A milestone, and the last one: you are now ${ks.map(k=>SKILL[k].title).join(', ')}.`:' A milestone!':''));snd('level_up',[880,.15],[1320,.2,,150])}
+// shortcut: fighting trains Attack, Strength and Defence alike, until v0.17 gives each its own moves (block, charged strike)
+function gainCombat(n){const up={};for(const k of ['att','str','def']){const a=gain(k,n,1);if(a)(up[a]=up[a]||[]).push(k)}for(const a in up)levelUp(up[a],+a)}
 // stages 0-10 keep their v0.5 tasks; 11-13 are the Night Shift epilogue (13 with S.captain set ends chapter 1); 14-18 are chapter 2, 19 is its end
 // skill perks: Woodcutting and Mining 10/20 -> 25 %/50 % double drop; a fish heals 8 + half the Fishing level
-const perk=k=>{const L=lvl(S.xp[k]);return L>=20?.5:L>=10?.25:0},fishHeal=()=>8+Math.floor(lvl(S.xp.fish)/2);
-const perkText=k=>k==='fish'?`Perk: a fish heals ${fishHeal()} health`:k==='wood'||k==='mine'?(perk(k)?`Perk: ${perk(k)*100}% chance of a double drop${perk(k)<.5?' (50% at level 20)':''}`:'Perk at level 10: 25% chance of a double drop'):'';
+const perk=k=>{const L=skLvl(k);let p=0;for(const [l,c] of SKILL[k].dbl||[])if(L>=l)p=c;return p},fishHeal=()=>8+Math.floor(skLvl('fish')/2);
+// what a skill gives right now, for the Skills panel
+const skNow=k=>k==='att'||k==='str'?`Sword damage +${Math.floor((skLvl('att')+skLvl('str'))/4)} (Attack and Strength together)`:k==='def'?`+${(skLvl('def')-1)*2} health`:k==='fish'?`A fish heals ${fishHeal()} health`:perk(k)?`${perk(k)*100}% chance of a double drop`:'';
+// v0.15: the Skills panel, drawn from the skill table: only skills that do something, grouped, each with level, XP, what is left and what comes next
+function skillsHtml(){const ks=Object.keys(SKILL).filter(k=>SKILL[k].live),f=n=>Math.floor(n).toLocaleString('en');let h='',g='';
+ for(const k of ks){const s=SKILL[k],x=S.xp[k],L=lvlOf(x),top=L>=MAXLV,a=XPT[L],pc=top?100:Math.floor((x-a)/(XPT[L+1]-a)*100),nx=unlocksOf(k).find(u=>u[0]>L),ms=MILES.find(m=>m>L),now=skNow(k);
+  if(s.g!==g){g=s.g;h+=`<h3 class="skg">${g}</h3>`}
+  h+=`<div class="sk" data-sk="${k}" title="${esc(s.d)}"><span>${s.n}</span><span>${top?esc(s.title)+' · ':''}Level <b>${L}</b></span><div class="bar" role="progressbar" aria-label="${s.n}: progress to the next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div>`+
+   `<small>${f(x)} XP${top?' · the top level':` · ${f(Math.ceil(XPT[L+1]-x))} to level ${L+1}`}</small>${now?`<small>${now}</small>`:''}${top?'':`<small>${nx?`At level ${nx[0]}: ${nx[1]}`:`Next milestone: level ${ms}`}</small>`}</div>`}
+ return `<p class="skt">Total level <b>${ks.reduce((n,k)=>n+skLvl(k),0)}</b> · ${f(ks.reduce((n,k)=>n+S.xp[k],0))} XP</p>`+h}
 const QUEST=['Report to Old Aldric on the square. He keeps what is left of the King\'s Watch.','The Watch needs a roof. Claim a free plot south of the square and build a hut (5 wood, 3 stone).','The Watch has not been paid in 200 years. Earn 20 gold by selling wares to Brenna or at the market board.','Night shifts are long and hungry. Catch 5 fish from the riverbank to the east.','Upgrade your hut to a house (15 wood, 10 stone, 3 iron ore, 40 gold).','The Hush has made the goblins wild. Slay 5 goblins in the woods east of the river.','Relieve Grukk, Warden of the Gate, in his camp far to the east.','Relieve Morg, Warden of the Stone, in the Troll Mountains to the northwest.','Relieve the Fallen Knight, Warden of the Oath, in the Ruins to the southwest.','Relieve Emberscale, Warden of the Flame, on Dragon Peak to the northeast.','All four Wardens are off duty at last. Speak with Aldric about the lamps.','Light all five village lamps in one night. Wick waits by the square from dusk.',`Find 6 of the ${SCRAPS.length} lore scraps the old Watch left behind: signs, graves and notes.`,'Bring the four Watch Badges to Aldric.',
  'The roads are long and your boots are short. Wake 4 waystones, then travel between them.','Ripples mean fish. Catch 8 fish from ripple spots, and let each spot rest in between.',"Brenna sets a double price each day. Sell 10 of today's double item to her.","A Watch is more than one knight. Visit another knight's house (press E at their door).",'Raid Night is coming. Deal damage to the Hush Wyrm and earn a Raid Trophy.',
  // v0.10, chapter 3 "The Fifth Shift": 19 is still "chapter 2 done"; Aldric opens chapter 3 from there. 23 ends at Brenna, 24 = chapter 3 done.
@@ -1109,7 +1183,7 @@ function mainTarget(){
  if(st===2)return{x:NPCS[1].x,y:NPCS[1].y,step:'Sell wood, stone or fish to Brenna with E, or post it on the market board.'};
  if(st===3){const f=nearest(FISH,f=>f.rest<performance.now(),f=>[f.x,f.y])||[CX0+88,CY0+63];return P(f[0],f[1],'Find ripples on the water, face them and press E.')}
  if(st===4){if(!mp)return toA('You need a plot first. Ask Aldric.');
-  if(S.inv.iron<3){if(lvl(S.xp.mine)<5){const t=nearTile([2])||[CX0+59,CY0+56];return P(t[0],t[1],`Mine stone to raise Mining to 5 (now ${lvl(S.xp.mine)}), then mine 3 iron ore in the mountains to the north.`)}
+  if(S.inv.iron<3){if(skLvl('mine')<ITEMS.iron.lv){const t=nearTile([2])||[CX0+59,CY0+56];return P(t[0],t[1],`Mine stone to raise Mining to ${ITEMS.iron.lv} (now ${skLvl('mine')}), then mine 3 iron ore in the mountains to the north.`)}
    const t=nearTile([12])||[CX0+58,CY0+44];return P(t[0],t[1],`Mine 3 iron ore in the mountains to the north: ${S.inv.iron}/3.`)}
   return P(mp.x+1,mp.y+1,'Bring 15 wood, 10 stone, 3 iron ore and 40 gold to your plot and upgrade.')}
  if(st===5)return P(CX0+100,CY0+61,'Cross the bridge to the east and fight goblins with E.');
@@ -1133,12 +1207,12 @@ function hud(){
  $('qt').textContent=questText();qTarget=questTarget();qtT=.4;$('qn').textContent=qTarget?'Next: '+keyTxt(qTarget.step):'';
  $('inv').innerHTML=`<span>Gold<b>${S.gold}</b></span>`+Object.keys(ITEMS).filter(k=>S.inv[k]).map(k=>`<span>${ITEMS[k].n}<b>${S.inv[k]}</b></span>`).join('')+(S.oil?`<span>Lantern Oil<b>${S.oil}</b></span>`:'');
  badgeHud();$('oilb').hidden=!S.oil;$('ride').hidden=$('rideb').hidden=!S.horse;$('rideb').textContent=keyTxt(S.ride?'Get down (H)':'Ride (H)');$('ride').lastChild.textContent=S.ride?'Down':'Ride';$('sendh').hidden=!(S.horse&&S.horse.bags);
- $('skills').innerHTML=SKILLS.map(([k,n])=>{const L=lvl(S.xp[k]),a=12*(L-1)**2,b=12*L**2;return `<div class="sk"><span>${n}</span><span>Level ${L}</span><div class="bar"><i style="width:${Math.round((S.xp[k]-a)/(b-a)*100)}%"></i></div>${perkText(k)?`<small>${perkText(k)}</small>`:''}</div>`}).join('')+
+ $('skills').innerHTML=skillsHtml()+
   `<div class="sk"><span>Tools</span><span></span><small>${Object.entries(TOOLS).map(([k,o])=>`<canvas class="tool" width="16" height="16" data-tool="${k}" aria-hidden="true"></canvas>${o.n} ${S.tools[k]}`).join(' · ')}. Brenna and the Cinder Forge sell better ones.</small></div>`;
  $('skills').querySelectorAll('[data-tool]').forEach(c=>{ctx=c.getContext('2d');try{toolIcon(c.dataset.tool,S.tools[c.dataset.tool],0,0)}finally{ctx=mainCtx}});
  hpHud();$('gear').textContent=(S.captain?'Watch Captain · ':'')+`Sword level ${S.gear.sword} · Armor level ${S.gear.armor}`+(S.trinket?` · ${TRINK[S.trinket].n}`:'')+(S.deep?` · deepest floor ${S.deep}`:'')+(S.oilOn?' · lantern oil burning':'');
  $('qt2').textContent=$('qt').textContent;$('qn2').textContent=$('qn').textContent;$('gpill').textContent=S.gold.toLocaleString('en')+' gold';$('poil').textContent=S.oil?`Oil ${S.oil}`:'';
- $('pname').textContent=names[me]||'Knight';$('prank').textContent=S.captain?'Captain':`Combat ${lvl(S.xp.combat)}`;
+ $('pname').textContent=names[me]||'Knight';$('prank').textContent=S.captain?'Captain':`Combat ${combatLvl(S.xp)}`;
  $('hot').querySelectorAll('button').forEach(b=>{const k=b.dataset.h,n=k==='oil'?S.oil:S.inv[k],t=`${b.querySelector('small').textContent}: ${n}${k==='fish'?'. Eat one (F)':k==='oil'?'. Burn one (L)':'. Open the bag'}`;b.querySelector('b').textContent=n;b.classList.toggle('z',!n);b.setAttribute('aria-label',keyTxt(t));b.title=keyTxt(t)});
  const fk=myColor+JSON.stringify(S.look);if(fk!==faceKey){faceKey=fk;ctx=$('face').getContext('2d');try{ctx.clearRect(0,0,20,20);drawKnight(10,25,'down',0,myColor,0,0,0,S.look?S.look.cape:0,0,0,S.look)}finally{ctx=mainCtx}} // the portrait on the full-screen plate
  const list=[{id:me,c:myColor,you:1}].concat(Object.values(peers).map(p=>({id:p.id,c:p.color})));
@@ -1215,7 +1289,7 @@ function talkAldric(){
  if(!questDone()&&st>=6&&st<=9){const k=BADGES[st-6][0],g=GEAR[k];return say(A,[AHINT[st],`Bring a level ${g[0]} sword and level ${g[1]} armor${k==='dragon'?' if you can; the daily board pays gems':''}. Eat fish when hurt.`])}
  if(!questDone())return say(A,[AHINT[st]]);
 
- if(st===13)return say(A,['Gate, Stone, Oath, Flame. Four badges, and one knight who actually turned up for work.','By the power of a sergeant nobody relieved: you are Watch Captain. First order of business: a Day Shift.'],()=>{S.captain=1;S.gold+=300;gain('build',50);float('+300 gold',S.x,S.y-20);toast('You are the Watch Captain!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);
+ if(st===13)return say(A,['Gate, Stone, Oath, Flame. Four badges, and one knight who actually turned up for work.','By the power of a sergeant nobody relieved: you are Watch Captain. First order of business: a Day Shift.'],()=>{S.captain=1;S.gold+=300;gain('craft',50);float('+300 gold',S.x,S.y-20);toast('You are the Watch Captain!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);
   sys('Old Aldric names you Watch Captain and gives you 300 gold. The lanterns burn, the old guard sleeps, and for the first time in 200 years the Night Shift has a rota.')});
  const R=[null,['A roof! The Hush hates a dry roof.','Next: wages. The Watch has had none in 200 years. Earn 20 gold. Brenna buys anything.',10],['Look at that. Wages. I had forgotten the word.','A night shift is long and hungry, and a knight finds his own supper. Catch 5 fish in the river.',15],['Fresh fish! Eat one when you are hurt. It works better than complaining.','Now it is time for a proper house. Upgrade your hut.',25],['Now that is a Watch house. One down, a whole village to go.','The Hush has made the goblins wild. Slay five of them east of the river.',50],['Well fought, knight!','Their king, Grukk, was Warden of the Gate. He never turned bad. He was just never relieved. Go to his camp far to the east and relieve him.',40],['A Watch Badge! So Grukk finally clocked off.','Three Wardens are still on duty. Morg, Warden of the Stone, sits in the mountains to the northwest.',80],['Morg sat down? First time in two centuries.','In the ruins to the southwest a knight still keeps his oath. Tell him the war is over.',120],['He kept his oath longer than the king kept his kingdom.','One is left: Emberscale, Warden of the Flame, on the peak to the northeast.',200],['All four relieved. Hear that? Snoring, from every corner of the realm.','Come and see me again. There is still the small matter of the lamps.',500],['The Wardens rest, but it is the lanterns that keep the Hush out.','Wick, our lamplighter, comes out at dusk. Help him light all five village lamps in one night. He is afraid of the moths.',0],['Five lamps in one night! The village has not been this bright since the king left.','Now find out what became of the rota. The old Watch left notes all over the realm. Read six of them.',60],['"Night is longer than planned." Ha! So nobody was ever told to go home.','Then we write a new rota. Bring me the four Watch Badges.',100],null,
   ['Four stones humming. The old Watch crossed the realm before breakfast. Now so can you.',QUEST[15],60],['Eight fish, and no spot fished dry. You are more patient than the whole Watch.',QUEST[16],70],
@@ -1225,7 +1299,7 @@ function talkAldric(){
   ['Lantern 15, still lit after 200 years? Somebody down there keeps topping up the oil.','That would be the Ledger Keeper, clerk of the fifth shift. Relieve him on floor 5.',120],
   ['Half of page 8, and a clerk who finally clocked off. The rest went deeper, it seems.','Reach floor 10. The Sergeant of the Fifth has the last page, and he never lets go.',200],
   ['The last page! Ink, dust, and a very long list of nights. Every one of them signed.','Take it to Brenna. It belongs in her ledger, and she will want to file it herself.',100]][st];
- say(A,[R[0],R[1]],()=>{S.gold+=R[2];gain('build',20);if(R[2])float(`+${R[2]} gold`,S.x,S.y-20);if(S.stage===2)S.fishBase=S.fished;if(S.stage===4)S.gkBase=S.gk;if(S.stage===18){S.inv.gem+=3;float('+3 gems',S.x,S.y-30,'#9dd6ff')}if(S.stage===19)sys('Chapter 3: The Fifth Shift.');S.qn=0;S.stage++;toast('Quest complete!',2);snd('quest',[660,.15],[990,.3,,160]);sys(R[2]?`Quest complete. Aldric gave you ${R[2]} gold${st===18?' and 3 gems':''}.`:'Quest complete.')});
+ say(A,[R[0],R[1]],()=>{S.gold+=R[2];gain('craft',20);if(R[2])float(`+${R[2]} gold`,S.x,S.y-20);if(S.stage===2)S.fishBase=S.fished;if(S.stage===4)S.gkBase=S.gk;if(S.stage===18){S.inv.gem+=3;float('+3 gems',S.x,S.y-30,'#9dd6ff')}if(S.stage===19)sys('Chapter 3: The Fifth Shift.');S.qn=0;S.stage++;toast('Quest complete!',2);snd('quest',[660,.15],[990,.3,,160]);sys(R[2]?`Quest complete. Aldric gave you ${R[2]} gold${st===18?' and 3 gems':''}.`:'Quest complete.')});
 }
 // ---------- the Night Shift: Wick, lamps, lantern oil, lore scraps ----------
 function talkWick(){const n=popc(S.lamps);if(jobTalk('wick','Wick'))return;
@@ -1291,7 +1365,10 @@ function critTick(){
 function critMove(dt){for(const c of crit){c.age+=dt;const dx=c.x-S.x,dy=c.y-S.y,d=Math.hypot(dx,dy)||1,sp=CRSP[c.k];
  if(d<3*T){c.vx=dx/d*sp;c.vy=dy/d*sp;c.w=.8} // the knight is close: run
  else if((c.w-=dt)<=0){const go=fr()<.4,an=fr()*6.283;c.vx=go?Math.cos(an)*sp*.2:0;c.vy=go?Math.sin(an)*sp*.12:0;c.w=go?1+fr()*1.5:2+fr()*3}
- const nx=c.x+c.vx*dt,ny=c.y+c.vy*dt;if(tileSolid(Math.floor(nx/T),Math.floor((ny-2)/T)))c.vx=c.vy=0;else{c.x=nx;c.y=ny}
+ // v0.15: a critter no longer freezes against a tree or rock (it stood still beside the knight): it slides along it, or darts round it
+ const so=(vx,vy)=>tileSolid(Math.floor((c.x+vx*dt)/T),Math.floor((c.y+vy*dt-2)/T));
+ if(so(c.vx,c.vy)){const v=[[c.vx,0],[0,c.vy],[-c.vy,c.vx],[c.vy,-c.vx]].find(([vx,vy])=>(vx||vy)&&!so(vx,vy))||[0,0];c.vx=v[0];c.vy=v[1]}
+ c.x+=c.vx*dt;c.y+=c.vy*dt;
  if(c.vx)c.face=c.vx<0?'left':'right';const mv=c.vx||c.vy;c.a=mv?c.a+dt*(c.k==='deer'||c.k==='lizard'?11:8):0;c.f=mv?Math.floor(c.a)%4:null}}
 function worldTick(){if(uc||inside)return;const px=S.x/T,py=(S.y+3)/T,dark=isDark();let bd=1e9;nearO=-1;
  OUT_AT.forEach((o,i)=>{if(!o)return;const d=Math.hypot(o.nx/T-px,o.ny/T-py);if(d<bd){bd=d;nearO=i}
@@ -1301,7 +1378,7 @@ function worldTick(){if(uc||inside)return;const px=S.x/T,py=(S.y+3)/T,dark=isDar
   if(!hexGet(S.disc,i))discover(i);jobVisit(POIS[i].id)})}
 function discover(i){const p=POIS[i],e=POI_AT[i],r=p.reward||{},xp=clampN(r.xp,500),g=clampN(r.gold,500),it=ITEMS[r.item]?r.item:null,n=it?clampN(r.n,20)||1:0,x=(e.x+e.w/2)*T,y=e.y*T;
  S.disc=hexSet(S.disc,i);sys(`Discovered: ${p.name}. ${p.text||''}`);
- toast(`Discovered: ${p.name}`,2);if(xp){gain('combat',xp);float(`+${xp} xp`,x,y-8,'#ffe9a8')} // a level-up toast queues after it
+ toast(`Discovered: ${p.name}`,2);if(xp){gainCombat(xp);float(`+${xp} xp`,x,y-8,'#ffe9a8')} // a level-up toast queues after it
  if(g){S.gold+=g;float(`+${g} gold`,x,y-14)}if(it){S.inv[it]+=n;float(`+${n} ${n>1&&it==='gem'?'gems':ITEMS[it].n.toLowerCase()}`,x,y-20,'#9dd6ff')} // v0.14 (QA): paid at last
  snd('discover',[660,.1,'sine'],[990,.2,'sine',120]);puff(x,y+e.h*8,18,['#ffd97a','#fff1c2','#9dd6ff'],{sp:40,life:.8,g:-30,glow:8});hud();saveSoon()}
 // ---- outpost folk: hello on the first talk, then a day or night line (or the lit-beacon line); then Trade, Rest/Smith, the job, Leave ----
@@ -1333,7 +1410,7 @@ function offerJob(id,nm){const j=JOBS[id];if(jobAct().length>=3)return say(nm,['
  say(nm,[(j.steps[0]&&j.steps[0].say)||j.title],null,[['Take the job',()=>{S.side[id]=0;S.sideK[id]=0;toast(`New job: ${j.title}`);sys(`New job: ${j.title}. ${stepTxt(id)}`);snd('quest',[740,.12,'sine']);hud();saveSoon()}],['Not now',null]])}
 function jobNext(id,talk){const j=JOBS[id];S.side[id]=Math.min(j.steps.length,S.side[id]+1);S.sideK[id]=0;
  if(S.side[id]<j.steps.length){toast(`${j.title}: ${stepTxt(id)}`);sys(`${j.title}: ${stepTxt(id)}`);snd('quest',[740,.12,'sine'])}
- else{const r=j.reward||{},g=clampN(r.gold,1000),xp=clampN(r.xp,1000),gem=clampN(r.gem,5);S.gold+=g;S.inv.gem+=gem;if(xp)gain('combat',xp);delete S.sideK[id];
+ else{const r=j.reward||{},g=clampN(r.gold,1000),xp=clampN(r.xp,1000),gem=clampN(r.gem,5);S.gold+=g;S.inv.gem+=gem;if(xp)gainCombat(xp);delete S.sideK[id];
   float(`+${g} gold`,S.x,S.y-20);if(gem)float(`+${gem} gem${gem>1?'s':''}`,S.x,S.y-30,'#9dd6ff');toast(`Job done: ${j.title}! +${g} gold${gem?`, ${gem} gem${gem>1?'s':''}`:''}`,2);
   sys(`Job done: ${j.title}. ${j.done||''}`);snd('quest',[660,.15],[990,.3,,160]);if(j.done&&(talk||chaseT<=0))setTimeout(()=>{if(!dlg&&!panel)say(npcName(j.giver),[j.done])},talk?0:600)}
  hud();saveSoon()}
@@ -1353,7 +1430,7 @@ function useBeacon(i){const nm=OUTPOSTS[i].beacon||'The beacon';
  snd('beacon',[700,.1,'sine']);puff(x,y,24,['#ffd97a','#ffb347','#ff7a2a','#ffffff'],{sp:45,life:.9,g:-40,glow:10});shake(2,.3);ch4Advance();hud();saveSoon()}
 function ch4Aldric(){const A='Old Aldric',st=S.stage,two=(a,f)=>Array.isArray(a)&&a.length?a.slice(0,2):[f];
  if(st===25)return say(A,two(CH4.start,'The old watch kept nine beacons. The Hush put them out. Take this oil and light them.'),()=>{S.stage=26;toast('Chapter 4: The Long Watch',2);sys('Chapter 4: The Long Watch. Every outpost keeper has a flask of oil for a knight they have not met yet.');snd('quest',[523,.15],[784,.3,,150]);ch4Advance()});
- if(st===28&&questDone())return say(A,two(CH4.end,'Every beacon burns. The realm is back under the watch.'),()=>{S.stage=29;S.gold+=500;S.inv.gem+=3;float('+500 gold',S.x,S.y-20);float('+3 gems',S.x,S.y-30,'#9dd6ff');gain('build',60);toast('Chapter 4 complete!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);sys('Chapter 4 complete: 500 gold and 3 gems. The Long Watch is kept.')});
+ if(st===28&&questDone())return say(A,two(CH4.end,'Every beacon burns. The realm is back under the watch.'),()=>{S.stage=29;S.gold+=500;S.inv.gem+=3;float('+500 gold',S.x,S.y-20);float('+3 gems',S.x,S.y-30,'#9dd6ff');gain('craft',60);toast('Chapter 4 complete!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);sys('Chapter 4 complete: 500 gold and 3 gems. The Long Watch is kept.')});
  say(A,[(CH4.quest&&CH4.quest[st])||'Light the beacons.'])}
 // ---- travellers: a road path out and back by day (07:00-19:00), placed by the real clock so every knight sees them in the same spot ----
 const TSP=1.4,travDay=()=>{const t=S.time||.15;return t<.2917||t>.7917};
@@ -1397,7 +1474,7 @@ const forgeHtml=f=>['sword','armor'].map(k=>{const n=S.gear[k]+1,nm=k==='sword'?
 const forgeBind=(body,f)=>body.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>buyTool(b.dataset.t,f))||body.querySelectorAll('button[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g,n=S.gear[k]+1,c=gearCost(k,n);if(!canForge(k,n,f))return;S.inv.iron-=c.iron;S.gold-=Math.round(c.gold*f);S.inv.gem-=c.gem;S.gear[k]=n;if(k==='armor')S.hp+=8;snd('build',[520,.1],[780,.15,,110]);toast(k==='sword'?'Your sword is sharper':'Your armor is stronger');hud();saveSoon();drawPanel()});
 function talkBrenna(){dismount();
  if(jobTalk('brenna','Brenna the Merchant'))return;
- if(S.stage===23)return say('Brenna the Merchant',['Page 8. The fifth shift. Two hundred years of nights, and not one of them paid.','So I pay them now, in the ledger. Filed, Captain. Chapter closed. Properly, this time.'],()=>{S.stage=24;S.gold+=300;S.inv.gem+=3;float('+300 gold',S.x,S.y-20);float('+3 gems',S.x,S.y-30,'#9dd6ff');gain('build',40);toast('Chapter 3 complete!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);sys('Brenna files the last page. Chapter 3 complete: 300 gold and 3 gems. The Undercroft goes deeper still.')});
+ if(S.stage===23)return say('Brenna the Merchant',['Page 8. The fifth shift. Two hundred years of nights, and not one of them paid.','So I pay them now, in the ledger. Filed, Captain. Chapter closed. Properly, this time.'],()=>{S.stage=24;S.gold+=300;S.inv.gem+=3;float('+300 gold',S.x,S.y-20);float('+3 gems',S.x,S.y-30,'#9dd6ff');gain('craft',40);toast('Chapter 3 complete!',2);snd('quest',[523,.15],[659,.15,,150],[784,.15,,300],[1047,.4,,450]);sys('Brenna files the last page. Chapter 3 complete: 300 gold and 3 gems. The Undercroft goes deeper still.')});
  openPanel('Brenna the Merchant',body=>{
  const gr=forgeHtml(1)+toolHtml(1)+(S.stage>=25?`<div class="row"><span>Lantern Oil · 20 gold a flask · you have ${S.oil}</span><button data-oil="1" ${S.gold>=20?'':'disabled'}>Buy 1</button></div>`:''); // v0.13: oil for the beacons
  const dm=demand(dayStr(Date.now())),q=raid?'The Wyrm is bad for business and good for scale polish. I will take both.':S.raids?['Bring me anything that sparkles after a raid. I do not ask where it came from.','Raid Night means the ledger gets a new page. Page 8, I think. Page 8 is FULL of fights.'][hash(dayStr(Date.now()))%2]:S.stage>=25&&CH4.brenna?CH4.brenna:'I forge gear from iron ore, and I buy all you can carry. It all goes in the shift ledger: 200 years of nights, not one day off.';
@@ -1479,7 +1556,7 @@ function openMarket(){dismount();
 }
 let marketBusy=false;
 async function list(item,qty,price){
- if(marketBusy)return;
+ if(tooNew)return toast('Reload the page first: this page is older than your save.');if(marketBusy)return;
  if(!ITEMS[item]||!(qty>0)||qty>999||!(price>0)||price>9999)return toast('Check amount and price');
  if(S.inv[item]<qty)return toast('You do not have enough');
  if(listings.filter(l=>l.seller===me).length>=8)return toast('At most 8 listings at a time');
@@ -1489,7 +1566,7 @@ async function list(item,qty,price){
  marketBusy=false;saveSoon();flush();hud();drawPanel();
 }
 async function buy(id){
- if(marketBusy)return;marketBusy=true;
+ if(tooNew)return toast('Reload the page first: this page is older than your save.');if(marketBusy)return;marketBusy=true;
  try{const ref=NET.db.doc('market/'+id);const r=await ref.acquire({holder:me,ttlMs:5000});
   if(!r.acquired){toast('Someone else is buying it now');return}
   const s=await ref.get();const d=s.exists?s.data():null;
@@ -1502,7 +1579,7 @@ async function buy(id){
  finally{marketBusy=false;saveSoon();flush();hud();drawPanel()}
 }
 async function cancelListing(id){
- if(marketBusy)return;marketBusy=true;
+ if(tooNew)return toast('Reload the page first: this page is older than your save.');if(marketBusy)return;marketBusy=true;
  try{const ref=NET.db.doc('market/'+id);const r=await ref.acquire({holder:me,ttlMs:5000});if(!r.acquired){toast('Someone is buying it now');return}
   const s=await ref.get();const d=s.exists?s.data():null;
   if(!validListing(d)||d.seller!==me||d.buyer){toast('It cannot be withdrawn');return}
@@ -1512,7 +1589,7 @@ async function cancelListing(id){
 }
 const settling=new Set();
 async function settle(l){
- if(settling.has(l.id)||!NET.loaded)return;settling.add(l.id);
+ if(tooNew||settling.has(l.id)||!NET.loaded)return;settling.add(l.id); // tooNew: the gold could not be saved, so the payout waits for the reloaded page
  try{const ref=NET.db.doc('market/'+l.id);const r=await ref.acquire({holder:me,ttlMs:8000});if(!r.acquired){settling.delete(l.id);return}
   const s=await ref.get();const d=s.exists?s.data():null;
   if(validListing(d)&&d.seller===me&&d.buyer&&!d.paid){
@@ -1527,6 +1604,7 @@ async function settle(l){
 
 // ---------- plots ----------
 async function writePlot(id,data){
+ if(tooNew){toast('Reload the page first: this page is older than your save.');return false}
  if(!NET.db){plots[id]=data;saveSoon();return true}
  const ref=NET.db.doc('plots/'+id);
  const r=await ref.acquire({holder:me,ttlMs:4000});if(!r.acquired){toast('Someone is busy with this plot');return false}
@@ -1545,14 +1623,14 @@ function usePlot(id){
   return say('Your Home',[`Your ${LEVELS[p.level].n.toLowerCase()}. What will you do?`],null,ch)}
  upgradePlot(id);
 }
-// enough materials, gold and Building level to raise a level-lv plot to next
-const canBuild=(next,lv)=>Object.keys(next).every(k=>k==='n'||(k==='gold'?S.gold>=next[k]:S.inv[k]>=next[k]))&&lvl(S.xp.build)>=lv*3;
+// enough materials, gold and Crafting level to raise a level-lv plot to next
+const canBuild=(next,lv)=>Object.keys(next).every(k=>k==='n'||(k==='gold'?S.gold>=next[k]:S.inv[k]>=next[k]))&&skLvl('craft')>=HOUSE[lv].lv;
 function upgradePlot(id){
  const p=plots[id];if(!p)return;
  const next=LEVELS[p.level+1];
  if(!next)return say('Your Home',['Your manor is as fine as it can be. For now …']);
  const cost=Object.keys(next).filter(k=>k!=='n'&&next[k]).map(k=>`${next[k]} ${k==='gold'?'gold':ITEMS[k].n.toLowerCase()}`).join(', ');
- const gate=p.level===0?'':`It requires Building level ${p.level*3}.`;
+ const gate=p.level===0?'':`It requires Crafting level ${HOUSE[p.level].lv}.`;
  if(!canBuild(next,p.level))return say('Your Home',[`To build a ${next.n.toLowerCase()} you need: ${cost}. ${gate}`]);
  say('Your Home',[`Build a ${next.n.toLowerCase()}? It costs ${cost}.`],null,[[`Build a ${next.n.toLowerCase()}`,()=>{busy={k:'build',t:3,max:3,id,lv:p.level+1}}],['Not now',null]]);
 }
@@ -1561,7 +1639,7 @@ async function finishBuild(b){
  for(const k in next)if(k!=='n'&&next[k]){if(k==='gold'){if(S.gold<next[k])return}else if(S.inv[k]<next[k])return}
  const ok=await writePlot(b.id,{owner:p.owner,level:b.lv,at:Date.now()});if(!ok)return;
  for(const k in next)if(k!=='n'&&next[k]){if(k==='gold')S.gold-=next[k];else S.inv[k]-=next[k]}
- gain('build',[0,40,90,200,350,600][b.lv]);unstuck();toast(`Your ${next.n.toLowerCase()} is finished!`);sys(`You built a ${next.n.toLowerCase()}.`);snd(b.lv>1?'upgrade':'build',[523,.1],[784,.2,,120]);
+ gain('craft',HOUSE[b.lv-1].xp);unstuck();toast(`Your ${next.n.toLowerCase()} is finished!`);sys(`You built a ${next.n.toLowerCase()}.`);snd(b.lv>1?'upgrade':'build',[523,.1],[784,.2,,120]);
  NET.room&&NET.room.emit('chat',{sys:'build',lv:b.lv}).catch(()=>{});
  saveSoon();flush();hud();
 }
@@ -1572,7 +1650,7 @@ function nearestMonster(){let best=null,bd=1e9;for(const m of actMons){if(m.dead
 function attack(m){
  if(atkCd>0)return;atkCd=.4;swingT=.22;
  const dx=m.x-S.x,dy=m.y-S.y;S.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
- let d=2+Math.floor(lvl(S.xp.combat)/2)+S.gear.sword*2+Math.floor(Math.random()*2);if(S.trinket==='shard'&&(uc||isDark()))d=Math.round(d*1.05);
+ let d=2+Math.floor((skLvl('att')+skLvl('str'))/4)+S.gear.sword*2+Math.floor(Math.random()*2);if(S.trinket==='shard'&&(uc||isDark()))d=Math.round(d*1.05);
  snd('hit',[180,.06,'sawtooth']);hitMon(m,d,true);
  if(NET.room&&!m.uc)NET.room.emit('hit',m.raid?{m:m.id,d,raid:1}:{m:m.id,d}).catch(()=>{});
 }
@@ -1604,7 +1682,7 @@ function killMon(m,reward){
  m.dead=true;m.rt=m.boss?300:30;if(m.raid){m.rt=1e9;if(m.wyrm)endRaid(true)}puff(m.x,m.y-6*m.k,14*m.k,['#ffffff','#c9d1e6','#9aa1b4'],{sp:36,life:.6,g:-12,s:2,r:8*m.k});if(m.boss){shake(5,.7);puff(m.x,m.y-10,40,['#f5b942','#ffd97a'],{sp:80,life:1.1,g:40})}
  if(!reward)return;
  const t=m.t,g=t.g[0]+Math.floor(Math.random()*(t.g[1]-t.g[0]+1));
- gain('combat',t.xp);S.gold+=g;if(g)float(`+${g} gold`,m.x,m.y-8);
+ gainCombat(t.xp);S.gold+=g;if(g)float(`+${g} gold`,m.x,m.y-8);
  if(t.drop&&Math.random()<t.drop[1]){S.inv[t.drop[0]]++;float('+1 '+ITEMS[t.drop[0]].n.toLowerCase(),m.x,m.y-20,'#c9d1e6')}
  if(m.key==='goblin')S.gk++;
  if(!m.boss)jobKill(m);
@@ -1731,12 +1809,12 @@ function act(){
  const p=probe();if(!p)return toast('There is nothing to do here');
  const k=p.k,tx=p.tx,ty=p.ty;
  if(k==='aldric')talkAldric();else if(k==='brenna')talkBrenna();else if(k==='wick')talkWick();else if(k==='sack')takeSack();
- else if(k==='tree'){const oak=p.v===11;if(oak&&lvl(S.xp.wood)<5)return toast('Oaks require Woodcutting 5');busy={k:oak?'oak':'wood',t:(Math.max(.5,1.3-lvl(S.xp.wood)*.06)+(oak?.6:0))*(1-.2*S.tools.axe),tx,ty};busy.max=busy.t;snd('chop',[220,.08,'triangle'])}
- else if(k==='rock'){const ore=p.v===12;if(ore&&lvl(S.xp.mine)<5)return toast('Iron ore requires Mining 5');busy={k:ore?'iron':'stone',t:(Math.max(.6,1.4-lvl(S.xp.mine)*.06)+(ore?.6:0))*(1-.2*S.tools.pick),tx,ty};busy.max=busy.t;snd(ore?'mine_ore':'mine',[330,.08,'triangle'])}
+ else if(k==='tree'){const oak=p.v===11;if(oak&&skLvl('wood')<ITEMS.oak.lv)return toast('Oaks require Woodcutting '+ITEMS.oak.lv);busy={k:oak?'oak':'wood',t:(Math.max(.5,1.3-skLvl('wood')*.06)+(oak?.6:0))*(1-.2*S.tools.axe),tx,ty};busy.max=busy.t;snd('chop',[220,.08,'triangle'])}
+ else if(k==='rock'){const ore=p.v===12;if(ore&&skLvl('mine')<ITEMS.iron.lv)return toast('Iron ore requires Mining '+ITEMS.iron.lv);busy={k:ore?'iron':'stone',t:(Math.max(.6,1.4-skLvl('mine')*.06)+(ore?.6:0))*(1-.2*S.tools.pick),tx,ty};busy.max=busy.t;snd(ore?'mine_ore':'mine',[330,.08,'triangle'])}
  else if(k==='well')useWell();else if(k==='up')ucUp();else if(k==='stairs')ucDown();else if(k==='chest')ucChest(tx,ty);else if(k==='lan')ucLantern();
  else if(k==='market')openMarket();else if(k==='plot')usePlot(p.id);else if(k==='lamp')useLamp(p.i);else if(k==='scrap')readScrap(p.i);else if(k==='daily')openDaily();else if(k==='stone')useStone(p.i);else if(k==='water')toast(p.t);
  else if(k==='rosk'||k==='stable')talkRosk();else if(k==='onpc')talkOut(p.i);else if(k==='trav')talkTrav(p.i);else if(k==='beacon')useBeacon(p.i);else if(k==='sign')toast(SIGNS[p.i].t);else if(k==='poi')say(POIS[p.i].name,[POIS[p.i].text||'Nothing more to see. Nice view, though.']);
- else if(k==='fish'){busy={k:'fish',t:Math.max(.9,2.2-lvl(S.xp.fish)*.08)*(1-.2*S.tools.rod),tx,ty,i:p.i};busy.max=busy.t;snd('fish_cast',[260,.1,'sine'])}
+ else if(k==='fish'){busy={k:'fish',t:Math.max(.9,2.2-skLvl('fish')*.08)*(1-.2*S.tools.rod),tx,ty,i:p.i};busy.max=busy.t;snd('fish_cast',[260,.1,'sine'])}
 }
 function takeSack(){const k=S.sack;if(!k)return;for(const i in k.inv)S.inv[i]+=k.inv[i];S.sack=null;toast('You got your sack back');snd('chest',[600,.1]);puff(k.x,k.y,8,['#c9a066','#8a5a2b'],{sp:30,life:.4});hud();saveSoon()}
 // ---------- daily board: three tasks seeded by the local date (gather, slay, fish) ----------
@@ -1755,9 +1833,9 @@ function openDaily(){openPanel('Daily Board',body=>{const D=daily(),ts=dailyTask
   if(D.c.every(Boolean)&&!D.g){D.g=1;S.inv.gem++;S.streak=S.streakD===dayStr(Date.now()-864e5)?S.streak+1:1;S.streakD=D.d;toast(`All daily tasks done! +1 gem. Streak: ${S.streak} ${S.streak===1?'day':'days'}`);sys(`You finished today's board. Streak: ${S.streak}.`);snd('quest',[990,.2,,120])}
   hud();saveSoon();drawPanel()})})}
 function finish(b){
- const G={wood:['wood',8,1,40],oak:['wood',20,11,60],stone:['mine',10,2,50],iron:['mine',22,12,70]};
- if(G[b.k]){const [sk,xp,v,rt]=G[b.k],q=Math.random()<perk(sk)?2:1;set(b.tx,b.ty,v===1||v===11?8:9);S.inv[b.k]+=q;gain(sk,xp);dailyProg(0,q,b.k);float(`+${q} `+ITEMS[b.k].n.toLowerCase(),b.tx*T+8,b.ty*T);regrow.push({x:b.tx,y:b.ty,v,t:rt});snd(b.k==='wood'||b.k==='oak'?'chop':b.k==='iron'?'mine_ore':'mine',[440,.1]);if(sk==='wood')leaves(b.tx*T+8,b.ty*T,9,v===11);puff(b.tx*T+8,b.ty*T+6,12,sk==='wood'?['#a8743c','#6b4420','#58a14a']:['#9aa1b4','#7f8598','#c3c9d8'],{sp:45,life:.5,g:120})}
- if(b.k==='fish'){if(FISH[b.i])FISH[b.i].rest=performance.now()+2e4;if(S.stage===15)S.qn++;S.inv.fish++;S.fished++;gain('fish',12);dailyProg(2,1);float('+1 fish',b.tx*T+8,b.ty*T,'#9dd6ff');puff(b.tx*T+8,b.ty*T+8,12,['#9cc4ee','#ffffff'],{sp:35,life:.5,g:120});snd('fish_catch',[600,.1,'sine'])}
+ const G={wood:[1,40],oak:[11,60],stone:[2,50],iron:[12,70]}; // the tile it comes from and its regrow time; skill and XP are in ITEMS
+ if(G[b.k]){const [v,rt]=G[b.k],{skill:sk,xp}=ITEMS[b.k],q=Math.random()<perk(sk)?2:1;set(b.tx,b.ty,v===1||v===11?8:9);S.inv[b.k]+=q;gain(sk,xp);dailyProg(0,q,b.k);float(`+${q} `+ITEMS[b.k].n.toLowerCase(),b.tx*T+8,b.ty*T);regrow.push({x:b.tx,y:b.ty,v,t:rt});snd(b.k==='wood'||b.k==='oak'?'chop':b.k==='iron'?'mine_ore':'mine',[440,.1]);if(sk==='wood')leaves(b.tx*T+8,b.ty*T,9,v===11);puff(b.tx*T+8,b.ty*T+6,12,sk==='wood'?['#a8743c','#6b4420','#58a14a']:['#9aa1b4','#7f8598','#c3c9d8'],{sp:45,life:.5,g:120})}
+ if(b.k==='fish'){if(FISH[b.i])FISH[b.i].rest=performance.now()+2e4;if(S.stage===15)S.qn++;S.inv.fish++;S.fished++;gain('fish',ITEMS.fish.xp);dailyProg(2,1);float('+1 fish',b.tx*T+8,b.ty*T,'#9dd6ff');puff(b.tx*T+8,b.ty*T+8,12,['#9cc4ee','#ffffff'],{sp:35,life:.5,g:120});snd('fish_catch',[600,.1,'sine'])}
  if(b.k==='build'){finishBuild(b);return}
  hud();saveSoon();
 }
@@ -1802,7 +1880,7 @@ $('fsb').onclick=()=>setFs(!fsOn);$('fsx').onclick=()=>setFs(false);$('mapx').on
 $('act').onclick=act;$('roll').onclick=roll;$('chati').onfocus=openChat;$('oilb').onclick=useOil;$('kbtn').onclick=()=>openKnight();$('ride').onclick=$('rideb').onclick=toggleRide;
 $('sendh').onclick=()=>myLevel()>=1?openChest(true):toast('You need a house to send things home to.');
 // v0.15 the menu: Save now, Export save (a file, plus the text to copy where no file can be offered) and Import save (pasted, checked like a load, confirmed)
-$('savenow').onclick=async()=>{if(!ready)return toast('Your knight is still on its way. Try again in a moment.');if(NET.readonly)return toast('You can watch, but not save.');
+$('savenow').onclick=async()=>{if(tooNew)return toast('This page is older than your save. Reload the page to play and save.');if(!ready)return toast('Your knight is still on its way. Try again in a moment.');if(NET.readonly)return toast('You can watch, but not save.');
  saveSoon();if(!NET.db)return toast('Saved on this device.');while(writing)await new Promise(r=>setTimeout(r,50));await flush(true);
  toast(dirty?'Not saved yet. The ledger will keep trying.':'Saved. Your knight is safe in the ledger.')};
 $('saveexp').onclick=()=>{const txt=JSON.stringify(snapshot()),fn=`knight-shift-${dayStr(Date.now())}.json`;savePanel(txt);
@@ -1814,10 +1892,10 @@ function savePanel(txt){openPanel(txt?'Export save':'Import save',body=>{if(pane
   :'<p>Paste a saved knight here. We check it first, and ask before it replaces the knight you play now.</p><textarea id="svt" rows="9" aria-label="The save to import" placeholder="Paste the save text here"></textarea><p id="svm" role="status" style="color:var(--gold);margin:4px 0"></p><div class="btns" id="svb"><button id="svl">Check this save</button></div>';
  const t=body.querySelector('#svt');if(txt){t.value=txt;t.select();return}t.focus();
  body.querySelector('#svl').onclick=()=>{let s=null;try{s=JSON.parse(t.value)}catch(e){}
-  const m=body.querySelector('#svm');m.textContent='';if(!okSave(s)){m.textContent='That is not a Knight Shift save. Nothing was changed.';return toast(m.textContent)} // the toast sits behind the panel, so it says so here too
+  const m=body.querySelector('#svm');m.textContent='';if(!okSave(s)){m.textContent=newerSave(s)?'That save is from a newer Knight Shift. Reload the page to get the new version, then import it. Nothing was changed.':'That is not a Knight Shift save. Nothing was changed.';return toast(m.textContent)} // the toast sits behind the panel, so it says so here too
   const b=body.querySelector('#svb');b.innerHTML='<p style="flex-basis:100%;margin:0"></p><button id="svy">Replace my knight</button><button id="svn" class="ghost">Keep my knight</button>';
   b.firstChild.textContent=`This save: ${sumOf(s)}. It replaces the progress you have now.`;b.querySelector('#svn').onclick=closePanel;b.querySelector('#svy').onclick=()=>{closePanel();importSave(s)}}})}
-function importSave(s){if(uc)leaveUC();if(inside)exitHouse();applyState(s);hadSave=true;cam=null;busy=null;unstuck();hud();saveSoon();flush(true);
+function importSave(s){if(tooNew||!okSave(s))return;if(uc)leaveUC();if(inside)exitHouse();applyState(s);hadSave=true;cam=null;busy=null;unstuck();hud();saveSoon();flush(true);
  toast('Save loaded. Welcome back, knight.');sys(`You loaded a saved knight: ${sumOf(S)}.`)}
 
 // ---------- chat ----------
@@ -1872,10 +1950,11 @@ async function connect(){
   const lt=setTimeout(()=>{if(!NET.loaded)sys('Your saved knight cannot be fetched yet. Play on; we will save once the link is back.')},10000);
   try{const d=await db.doc('players/'+me).get();clearTimeout(lt);
    // v0.15: the newer of the db save and this device's copy wins; a copy from playing offline is pushed up, an older one never overwrites the db
-   const v=d&&d.exists?d.data():null,cloud=okSave(v)?v:null,local=readLocal(),s=local&&(!cloud||savedAtOf(local)>savedAtOf(cloud))?local:cloud;
+   const v=d&&d.exists?d.data():null,cloud=okSave(v)?v:null,local=readLocal();if(newerSave(v))newerNote();
+   const s=local&&(!cloud||savedAtOf(local)>savedAtOf(cloud))?local:cloud;
    if(s){applyState(s);hadSave=true}else sys('Welcome, new knight! Speak with Old Aldric on the square.');
    if(s&&s===local&&cloud)sys('This device had newer progress than the ledger. The ledger has caught up.');
-   NET.loaded=ready=true;dirty=!cloud||s!==cloud;if(!dirty)savedT=Date.now();unstuck();hud();flush();
+   NET.loaded=ready=true;dirty=!tooNew&&(!cloud||s!==cloud);if(!dirty)savedT=Date.now();unstuck();hud();flush();
   }catch(e){clearTimeout(lt);loadLocal();sys('Could not fetch your saved knight. You are playing locally.');NET.db=null}
   if(NET.db){
    db.collection('plots').onSnapshot(q=>{for(const k in plots)delete plots[k];q.docs.forEach(d=>{const v=d.data();if(v&&typeof v.owner==='string'&&[0,1,2,3,4,5].includes(v.level)&&PLOTS.some(p=>p.id===d.id))plots[d.id]={owner:v.owner,level:v.level}});resolveNames(Object.values(plots).map(p=>p.owner));unstuck();hud()},()=>{});
@@ -5553,7 +5632,7 @@ function ucPhase2(m){m.phase=2;m.t={...m.t,s:Math.round(m.t.s*1.3)};shake(4,.5);
  for(const dx of [-2,2]){const tx=Math.floor(m.x/T)+dx,ty=Math.floor(m.y/T);if(!UC_SOLID.has(ucAt(tx,ty))){const w=ucMon('wisp',tx,ty,uc.f);w.aggro=6;uc.mons.push(w)}}}
 function ucKill(m){
  m.dead=true;m.rt=1e9;puff(m.x,m.y-6*m.k,14*m.k,['#ffffff','#c9d1e6','#8a7cb8'],{sp:36,life:.6,g:-12,s:2,r:8*m.k});
- const t=m.t,g=t.g[0]+Math.floor(Math.random()*(t.g[1]-t.g[0]+1));gain('combat',t.xp);S.gold+=g;if(g)float(`+${g} gold`,m.x,m.y-8);
+ const t=m.t,g=t.g[0]+Math.floor(Math.random()*(t.g[1]-t.g[0]+1));gainCombat(t.xp);S.gold+=g;if(g)float(`+${g} gold`,m.x,m.y-8);
  if(t.drop&&Math.random()<t.drop[1]){S.inv[t.drop[0]]++;float('+1 '+ITEMS[t.drop[0]].n.toLowerCase(),m.x,m.y-20,'#c9d1e6')}
  if(!m.mini){snd('die',[300,.12,'triangle']);hud();saveSoon();return}
  const kp=m.key==='ledgerkeeper',tk=kp?'page':'buckle',first=!(S.trinkets&TRINK[tk].b),page=!kp&&!(S.ucq&4);
@@ -6259,7 +6338,7 @@ matchMedia('(max-width:700px)').addEventListener('change',e=>{PHONE=e.matches;VW
 addEventListener('resize',layout);layout();
 paintWorld();loadLocal();unstuck();hud();requestAnimationFrame(frame);
 connect().catch(()=>offline());
-window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
+window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf()},LAMPS,SCRAPS,WICK,BOARD,questTarget,roll,get hint(){const h=probe(nearMon&&!nearMon.dead?nearMon:null);return h?h.h:null},get bossSay(){return bossSay?bossSay.t:null},get rolling(){return rollT>0},get daily(){const D=daily();return{d:D.d,streak:S.streak,gem:!!D.g,demand:demand(D.d),tasks:dailyTasks(D.d).map((t,i)=>({...t,p:D.p[i],claimed:!!D.c[i]}))}},get lamps(){return LAMPS.map((l,i)=>!!(S.lamps>>i&1))},S,act,keys,map,PLOTS,get tooNew(){return tooNew},tables:{SKILL,ITEMS,RECIPES,XPT,MILES,MAXLV,lvlOf,oldLvl,oldToNew,newToOld,skillsOf,legacyXp,unlocksOf,combatLvl},skLvl,gain,gainCombat,snapshot,NPCS,plots,peers,NET,mons,region,maxHp,eat,enterHouse,exitHouse,HOME,get inside(){return inside},get listings(){return listings},finishBuild,unstuck,blocked,get raid(){return raid},startRaid,STONES,travel,fishSpots:FISH,fx:FX,life,parts,prints,
  OUTPOSTS_AT:OUT_AT,POIS_AT:POI_AT,PLACED,SIGNS,TRAV,FOOT,SAFEM,placeMiss,SOLID:[...SOLID],get disc(){return S.disc},get side(){return S.side},get beacons(){return S.beacons},get met(){return S.met},
  get travellers(){return travDay()?TRAV.map((r,k)=>({...travPos(k),id:TRAVELLERS[r.i].id})):[]},kill:m=>killMon(m,true),discover,talkOut,useBeacon,data:{OUTPOSTS,POIS,JOBS,TRAVELLERS,CH4},
  get uc(){return uc},STABLE,NEWFP,get horse(){return S.horse},ride:()=>{toggleRide();return S.ride},rideK,buyHorse,upHorse,openStable,talkRosk,get tools(){return S.tools},buyTool,oilDur,get home(){return S.home},setHome,get toasts(){return toasts},get critters(){return crit},PDOC,lkOk,lkLook,lkOf,hurt,get busy(){return busy},homeOf,hzOk,hzHorse,validHome,validHorse,jobTarget,get track(){return S.track},set track(v){S.track=v},toast,openChest,setLook,
@@ -6351,12 +6430,23 @@ window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf(
       // ---- db: Firestore, in the shape the game uses ----
       const snap = s => ({ id: s.id, exists: s.exists(), data: () => s.data() });
       const many = q => ({ docs: q.docs.map(snap), size: q.size, empty: q.empty });
+      // v0.15, fewer reads (the free tier allows 50,000 a day). Another knight's save is kept for 30 s: the game asks for a nearby knight's
+      // every 4 s for the horse and house look, which was 900 reads an hour for each pair and is now 120. So a knight who mounts or changes
+      // the house shows up to 30 s later. Your own save, the market and the plots are always read fresh.
+      const kept = new Map(), keep = (key, ms, read) => {
+        const c = kept.get(key), now = Date.now();
+        if (c && now - c.at < ms) return c.p;
+        const p = read();
+        kept.set(key, { at: now, p });
+        p.catch(() => kept.delete(key)); // a failed read is not remembered
+        return p;
+      };
       const db = {
         doc(path) {
-          const r = F.doc(fs, path);
+          const r = F.doc(fs, path), other = path.startsWith('players/') && path !== 'players/' + me;
           return {
             id: r.id, path,
-            get: () => F.getDoc(r).then(snap),
+            get: () => other ? keep(path, 30000, () => F.getDoc(r).then(snap)) : F.getDoc(r).then(snap),
             set: d => F.setDoc(r, d),
             update: d => F.updateDoc(r, d),
             delete: () => F.deleteDoc(r),
@@ -6367,10 +6457,13 @@ window.KS={startGame,get title(){return !!title},get shiftHour(){return shiftOf(
         },
         collection: function col(name, n) {
           const c = F.collection(fs, name), q = n ? F.query(c, F.limit(n)) : c;
+          // shortcut: the only list of players the game reads is the Undercroft ledger (top 10 by deepest floor, 1 to 999), so the server
+          // sorts it and sends 25 saves instead of up to 500, kept for a minute. Upgrade if the game ever needs another list of players.
+          const top = () => F.getDocs(F.query(c, F.where('deep', '>', 0), F.where('deep', '<', 1000), F.orderBy('deep', 'desc'), F.limit(25))).then(many);
           return {
             limit: k => col(name, k),
             add: d => F.addDoc(c, d).then(r => db.doc(r.path)),
-            get: () => F.getDocs(q).then(many),
+            get: () => name === 'players' ? keep('players?top', 60000, top) : F.getDocs(q).then(many),
             onSnapshot: (next, error) => F.onSnapshot(q, s => next(many(s)), error),
           };
         },
